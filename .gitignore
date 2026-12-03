@@ -29,3 +29,6 @@ __v0_jsx-dev-runtime.ts
 # Local backups and editor/agent settings (may contain secrets)
 _backup_before_fpsc/
 .claude/settings.local.json
+
+.vercel
+.env*
