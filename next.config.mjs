@@ -35,6 +35,8 @@ const legacyRedirects = [
 ];
 
 const nextConfig = {
+  // Dev only: let phones/other PCs on the local network load the dev server's JS (else the page is dead, chat included).
+  allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '172.*.*.*', '*.local'],
   async redirects() {
     return [
       // Legacy admin URLs now live under /portal/admin
