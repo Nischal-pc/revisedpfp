@@ -1,0 +1,31 @@
+# Next.js & Dependencies
+node_modules
+.next/
+.vercel/
+out/
+build/
+dist/
+
+# TypeScript & Cache
+*.tsbuildinfo
+.DS_Store
+
+# Environment & Local Databases
+.env
+.env*.local
+*.local
+local.db
+local.db-journal
+local.db-shm
+local.db-wal
+
+# v0 sandbox internal files
+__v0_runtime_loader.js
+__v0_devtools.tsx
+__v0_jsx-dev-runtime.ts
+.snowflake/
+.v0-trash/
+
+# Local backups and editor/agent settings (may contain secrets)
+_backup_before_fpsc/
+.claude/settings.local.json

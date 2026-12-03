@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-archivo), "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-rule: var(--rule);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.5);
+  --radius-xl: calc(var(--radius) * 2);
+  --radius-2xl: calc(var(--radius) * 3);
+  --radius-3xl: calc(var(--radius) * 4);
+  --radius-4xl: calc(var(--radius) * 5);
+}
+
+:root {
+  color-scheme: light;
+  --background: oklch(0.985 0.004 250);
+  --foreground: oklch(0.2 0.025 260);
+  --card: oklch(0.995 0.002 250);
+  --card-foreground: oklch(0.2 0.025 260);
+  --popover: oklch(0.995 0.002 250);
+  --popover-foreground: oklch(0.2 0.025 260);
+  --primary: oklch(0.5 0.205 27);
+  --primary-foreground: oklch(0.99 0.01 90);
+  --secondary: oklch(0.2 0.02 260);
+  --secondary-foreground: oklch(0.97 0.01 250);
+  --muted: oklch(0.945 0.008 250);
+  --muted-foreground: oklch(0.45 0.02 260);
+  --accent: oklch(0.36 0.02 260);
+  --accent-foreground: oklch(0.99 0.01 250);
+  --destructive: oklch(0.5 0.205 27);
+  --border: oklch(0.89 0.01 260);
+  --input: oklch(0.8 0.015 260);
+  --ring: oklch(0.5 0.205 27);
+  --rule: oklch(0.86 0.01 260);
+  --chart-1: oklch(0.5 0.205 27);
+  --chart-2: oklch(0.18 0.03 260);
+  --chart-3: oklch(0.6 0.02 260);
+  --chart-4: oklch(0.6 0.02 260);
+  --chart-5: oklch(0.45 0.03 260);
+  --radius: 0.125rem;
+  --sidebar: oklch(0.18 0.03 260);
+  --sidebar-foreground: oklch(0.97 0.01 250);
+  --sidebar-primary: oklch(0.5 0.205 27);
+  --sidebar-primary-foreground: oklch(0.99 0.01 90);
+  --sidebar-accent: oklch(0.26 0.03 260);
+  --sidebar-accent-foreground: oklch(0.97 0.01 250);
+  --sidebar-border: oklch(0.3 0.03 260);
+  --sidebar-ring: oklch(0.5 0.205 27);
+}
+
+.dark {
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01";
+  }
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  a[href^="tel:"] {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+}
+
+@layer utilities {
+  /* Hover lift — removes flat card look */
+  .hover-lift {
+    transition: transform 150ms ease, box-shadow 150ms ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px -4px oklch(0.2 0.03 260 / 0.12);
+  }
+
+  /* Progress bar reveal animation */
+  @keyframes pfp-bar-fill {
+    from { width: 0%; }
+    to   { width: var(--bar-target, 100%); }
+  }
+
+  .animate-bar-fill {
+    animation: pfp-bar-fill 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+  }
+
+  /* Accent border reveal */
+  @keyframes pfp-border-grow {
+    from { transform: scaleY(0); }
+    to   { transform: scaleY(1); }
+  }
+
+  .animate-border-grow {
+    animation: pfp-border-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: top center;
+  }
+
+  /* Fade-up — generic reveal for sections */
+  @keyframes pfp-fade-up {
+    from { opacity: 0; transform: translateY(1rem); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-fade-up {
+    animation: pfp-fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-fade-up-delay {
+    animation: pfp-fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+  }
+  .animate-fade-up-delay-2 {
+    animation: pfp-fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+  }
+  .animate-fade-up-delay-3 {
+    animation: pfp-fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-up,
+    .animate-fade-up-delay,
+    .animate-fade-up-delay-2,
+    .animate-fade-up-delay-3,
+    .animate-bar-fill,
+    .animate-border-grow {
+      animation: none;
+    }
+  }
+}
+
