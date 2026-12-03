@@ -1,4 +1,4 @@
-import { company } from "@/lib/site-data";
+import { cities, company, getMember } from "@/lib/site-data";
 
 export type ServiceRequest = {
   name: string;
@@ -15,6 +15,13 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export const clip = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
+/** Member company serving a city ("Winnipeg", "winnipeg, MB"), or undefined if we don't list that city. */
+export function servingMember(city = "") {
+  const name = city.split(",")[0].trim().toLowerCase();
+  const c = cities.find((c) => c.name.toLowerCase() === name);
+  return c ? getMember(c.memberSlug)?.name : undefined;
+}
+
 /** Emails a service request to the office via Resend. Returns an error message for the visitor, or null on success. */
 export async function sendServiceRequest(r: ServiceRequest): Promise<string | null> {
   const key = process.env.RESEND_API_KEY;
@@ -23,7 +30,9 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
     return `Online requests are temporarily unavailable. Please call ${company.phone}.`;
   }
 
+  const member = servingMember(r.city);
   const html = `<p><b>Source:</b> ${r.source}</p>
+<p><b>Serving member:</b> ${esc(member ?? "Not a listed city - route manually")}</p>
 <p><b>Name:</b> ${esc(r.name)}</p><p><b>Company:</b> ${esc(r.company ?? "")}</p>
 <p><b>Email:</b> ${esc(r.email ?? "")}</p><p><b>Phone:</b> ${esc(r.phone ?? "")}</p>
 <p><b>City:</b> ${esc(r.city ?? "")}</p>
@@ -36,7 +45,7 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
       from: process.env.CONTACT_FROM_EMAIL || "FPSC Website <onboarding@resend.dev>",
       to: [process.env.CONTACT_TO_EMAIL || company.email],
       ...(r.email ? { reply_to: r.email } : {}),
-      subject: `${r.source === "Chat assistant" ? "[Chat] " : ""}Service request${r.city ? ` (${r.city})` : ""} from ${r.name.replace(/[\r\n]/g, " ")}`,
+      subject: `${r.source === "Chat assistant" ? "[Chat] " : ""}Service request${r.city ? ` (${r.city})` : ""}${member ? ` → ${member}` : ""} from ${r.name.replace(/[\r\n]/g, " ")}`,
       html,
     }),
   });
