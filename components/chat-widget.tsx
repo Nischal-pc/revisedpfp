@@ -117,7 +117,15 @@ export function ChatWidget() {
             key={m.id}
             className={`whitespace-pre-wrap break-words rounded-lg px-3 py-2 ${m.role === "user" ? "ml-8 bg-primary text-primary-foreground" : "mr-8 bg-muted"}`}
           >
-            {m.parts.map((p, i) => (p.type === "text" ? <Rich key={i} text={p.text} /> : null))}
+            {m.parts.map((p, i) => {
+              if (p.type === "text") return <Rich key={i} text={p.text} />;
+              if (p.type === "tool-submitServiceRequest") {
+                if (p.state === "output-available" && (p.output as { ok?: boolean })?.ok)
+                  return <span key={i} className="mb-1 block font-medium text-green-700">✓ Request sent to our team</span>;
+                if (p.state === "input-available") return <span key={i} className="mb-1 block text-muted-foreground">Sending request…</span>;
+              }
+              return null;
+            })}
           </div>
         ))}
         {status === "submitted" && <p className="text-muted-foreground">Typing…</p>}

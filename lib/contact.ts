@@ -1,0 +1,49 @@
+import { company } from "@/lib/site-data";
+
+export type ServiceRequest = {
+  name: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  city?: string;
+  services?: string[];
+  message: string;
+  source: "Contact form" | "Chat assistant";
+};
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const clip = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+/** Emails a service request to the office via Resend. Returns an error message for the visitor, or null on success. */
+export async function sendServiceRequest(r: ServiceRequest): Promise<string | null> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    console.error("RESEND_API_KEY not set; service request not delivered");
+    return `Online requests are temporarily unavailable. Please call ${company.phone}.`;
+  }
+
+  const html = `<p><b>Source:</b> ${r.source}</p>
+<p><b>Name:</b> ${esc(r.name)}</p><p><b>Company:</b> ${esc(r.company ?? "")}</p>
+<p><b>Email:</b> ${esc(r.email ?? "")}</p><p><b>Phone:</b> ${esc(r.phone ?? "")}</p>
+<p><b>City:</b> ${esc(r.city ?? "")}</p>
+<p><b>Services:</b> ${esc((r.services ?? []).join(", "))}</p><p><b>Message:</b><br>${esc(r.message).replace(/\n/g, "<br>")}</p>`;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.CONTACT_FROM_EMAIL || "FPSC Website <onboarding@resend.dev>",
+      to: [process.env.CONTACT_TO_EMAIL || company.email],
+      ...(r.email ? { reply_to: r.email } : {}),
+      subject: `${r.source === "Chat assistant" ? "[Chat] " : ""}Service request${r.city ? ` (${r.city})` : ""} from ${r.name.replace(/[\r\n]/g, " ")}`,
+      html,
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("Resend error", res.status, await res.text());
+    return `Could not send your request. Please call ${company.phone}.`;
+  }
+  return null;
+}
