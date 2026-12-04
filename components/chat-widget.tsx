@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, MessageSquare, Send, WifiOff, X } from "lucide-react";
+import { ArrowRight, Check, MessageSquare, Phone, Send, WifiOff, X } from "lucide-react";
 import { company } from "@/lib/site-data";
 import { officeStatus } from "@/lib/office-hours";
 
@@ -69,6 +69,9 @@ function useTeamOnline() {
 }
 
 const meta = "font-display text-xs uppercase tracking-[0.2em]";
+// One exponential ease-out for every transition in the widget.
+const ease = "ease-[cubic-bezier(0.16,1,0.3,1)]";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
@@ -94,19 +97,20 @@ export function ChatWidget() {
     setInput("");
   };
 
-  const statusLabel = !connected ? "You're offline" : team === null ? " " : team ? "Team online" : "After hours";
-  const dot = !connected ? "bg-muted-foreground" : team ? "bg-emerald-500" : "bg-amber-500";
+  // Green only means an office is open (Mon-Fri 8-5 local, not a stat holiday); the AI answers either way.
+  const statusLabel = !connected ? "You're offline" : team === null ? "\u00a0" : team ? "Offices open" : "After hours";
+  const dot = team ? "bg-emerald-500" : "border border-current bg-transparent";
 
   if (!open) {
     return (
       <button
         onClick={() => setOpen(true)}
         aria-label={`Open chat assistant. ${statusLabel}`}
-        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] transition duration-300 ${ease} hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] active:translate-y-0 active:scale-[0.98] ${focus}`}
       >
         <span className="relative">
-          <MessageSquare className="size-5" />
-          {team !== null && <span className={`absolute -right-1 -top-1 size-2.5 rounded-full ring-2 ring-primary ${dot}`} />}
+          <MessageSquare className="size-5" strokeWidth={1.75} />
+          {team && connected && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-emerald-500 ring-2 ring-primary" />}
         </span>
         <span className={`${meta} hidden sm:inline`}>Ask us</span>
       </button>
@@ -117,78 +121,81 @@ export function ChatWidget() {
     <div
       role="dialog"
       aria-label="Chat assistant"
-      // Full screen on phones (dvh tracks the on-screen keyboard), floating panel from sm up. Fades/slides in where motion is allowed.
-      className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-card text-card-foreground transition duration-200 ease-out motion-safe:starting:translate-y-3 starting:opacity-0 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[36rem] sm:max-h-[calc(100dvh-2.5rem)] sm:w-[25rem] sm:rounded-sm sm:border sm:border-border sm:shadow-[0_24px_48px_-20px_oklch(0.2_0.02_260/0.35)]"
+      // Full screen on phones (dvh tracks the on-screen keyboard), floating panel from sm up. The one entrance moment; static under reduced motion.
+      className={`fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-card text-card-foreground caret-primary transition duration-300 ${ease} selection:bg-primary/15 motion-safe:starting:translate-y-4 starting:opacity-0 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[36rem] sm:max-h-[calc(100dvh-2.5rem)] sm:w-[25rem] sm:rounded-sm sm:border sm:border-border sm:shadow-[0_24px_48px_-20px_oklch(0.2_0.02_260/0.35)]`}
     >
-      {/* Charcoal cover strip with a red stamp rule, like the site header */}
-      <div className="border-b-2 border-primary bg-secondary px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-secondary-foreground">
-        <div className="flex items-start justify-between gap-3">
+      {/* Charcoal cover strip, like the site's utility bar */}
+      <div className="bg-secondary px-4 pb-3 pt-[max(0.875rem,env(safe-area-inset-top))] text-secondary-foreground">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-display text-lg font-semibold uppercase tracking-[0.04em]">Ask {company.shortName}</p>
-            <p className={`${meta} mt-0.5 flex items-center gap-1.5 text-secondary-foreground/75`} aria-live="polite">
-              {connected ? <span className={`size-1.5 rounded-full ${dot}`} /> : <WifiOff className="size-3" />}
-              {statusLabel}
-              {connected && team === false && <span className="normal-case tracking-normal">· replies next business day</span>}
+            <p className="font-display text-lg font-bold leading-tight">Ask {company.shortName}</p>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-secondary-foreground/80" aria-live="polite">
+              {connected ? <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
+              <span className="font-semibold">{statusLabel}</span>
+              {connected && team === false && <span>· we reply next business day</span>}
             </p>
           </div>
-          <button onClick={() => setOpen(false)} aria-label="Close chat" className="-m-2 p-2 opacity-80 hover:opacity-100">
+          <button onClick={() => setOpen(false)} aria-label="Close chat" className={`-m-1 rounded-sm p-2 text-secondary-foreground/80 transition-colors hover:bg-secondary-foreground/10 hover:text-secondary-foreground ${focus}`}>
             <X className="size-5" />
           </button>
         </div>
       </div>
 
+      {/* Always-visible life-safety line: the one red action in the panel */}
+      <a
+        href={company.emergencyPhoneHref}
+        className={`flex items-center gap-2 bg-primary px-4 py-2 text-xs text-primary-foreground transition-colors hover:bg-primary/90 ${focus}`}
+      >
+        <Phone className="size-3.5 shrink-0" aria-hidden />
+        <span>
+          Impaired system? <span className="font-bold tabular-nums">{company.emergencyPhone}</span>, 24/7. In a fire, call 911.
+        </span>
+      </a>
+
       {!connected && (
         <p className="border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground">
-          No internet connection. Reconnect to send your message. Emergencies: call{" "}
-          <a href={company.emergencyPhoneHref} className="font-semibold text-foreground underline">{company.emergencyPhone}</a>.
+          No internet connection. Reconnect to send your message.
         </p>
       )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-background px-4 py-5 text-sm leading-relaxed" aria-live="polite">
+      <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain bg-background px-4 py-5 text-sm leading-relaxed [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin]" aria-live="polite">
         {messages.length === 0 && (
           <div className="space-y-4">
-            <p className="text-muted-foreground">
-              Ask about services, inspection schedules or who serves your city. In a fire, call 911. For an impaired
-              system, call{" "}
-              <a href={company.emergencyPhoneHref} className="font-semibold text-foreground underline decoration-primary underline-offset-2">{company.emergencyPhone}</a>{" "}
-              24/7.
+            <p className="text-pretty text-foreground">
+              Ask about services, inspection schedules, or which local member serves your city.
             </p>
-            <div>
-              <p className={`${meta} mb-1 text-accent`}>Common questions</p>
-              <ul className="divide-y divide-border border-y border-border">
-                {STARTERS.map((q) => (
-                  <li key={q}>
-                    <button
-                      onClick={() => send(q)}
-                      disabled={!connected}
-                      className="group flex w-full items-center justify-between gap-3 py-2.5 text-left text-foreground transition-colors hover:text-primary disabled:opacity-50"
-                    >
-                      {q}
-                      <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="border-t border-border" aria-label="Common questions">
+              {STARTERS.map((q) => (
+                <li key={q} className="border-b border-border">
+                  <button
+                    onClick={() => send(q)}
+                    disabled={!connected}
+                    className={`group flex w-full items-center justify-between gap-3 py-3 text-left font-medium text-foreground transition-colors hover:text-primary disabled:opacity-50 ${focus}`}
+                  >
+                    {q}
+                    <ArrowRight className={`size-4 shrink-0 text-muted-foreground transition duration-300 ${ease} group-hover:translate-x-1 group-hover:text-primary`} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="ml-10 rounded-sm bg-secondary px-3 py-2 text-secondary-foreground">
+            <div key={m.id} className="ml-auto w-fit max-w-[85%] rounded-sm bg-secondary px-3 py-2 text-secondary-foreground">
               {m.parts.map((p, i) => (p.type === "text" ? <span key={i} className="whitespace-pre-wrap break-words">{p.text}</span> : null))}
             </div>
           ) : (
-            <div key={m.id} className="mr-6 border-l-2 border-accent pl-3">
-              <p className={`${meta} mb-1 text-accent`}>{company.shortName}</p>
-              <div className="whitespace-pre-wrap break-words text-foreground">
+            <div key={m.id} className="mr-4 border-l border-accent pl-3 text-foreground">
+              <div className="whitespace-pre-wrap break-words">
                 {m.parts.map((p, i) => {
                   if (p.type === "text") return <Rich key={i} text={p.text} />;
                   if (p.type === "tool-submitServiceRequest") {
                     if (p.state === "output-available" && (p.output as { ok?: boolean })?.ok)
                       return (
-                        <span key={i} className={`${meta} mb-2 inline-block border-2 border-emerald-700 px-2 py-0.5 text-emerald-700`}>
-                          ✓ Request sent to our team
+                        <span key={i} className={`${meta} mb-2 flex w-fit items-center gap-1.5 border border-emerald-700 px-2 py-1 text-emerald-800`}>
+                          <Check className="size-3.5" strokeWidth={2.5} aria-hidden /> Request sent to our team
                         </span>
                       );
                     if (p.state === "input-available") return <span key={i} className="mb-1 block text-muted-foreground">Sending request…</span>;
@@ -201,16 +208,17 @@ export function ChatWidget() {
         )}
 
         {status === "submitted" && (
-          <div className="flex items-center gap-1 border-l-2 border-accent py-1 pl-3" aria-label="Assistant is typing">
+          <div className="flex items-center gap-1 border-l border-accent py-1.5 pl-3" role="status" aria-label="Assistant is typing">
             {[0, 150, 300].map((d) => (
               <span key={d} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse" style={{ animationDelay: `${d}ms` }} />
             ))}
           </div>
         )}
         {error && (
-          <p className="border-l-2 border-primary pl-3 text-foreground">
-            {errorText(error) ?? "Sorry, the assistant is unavailable right now."} Call{" "}
-            <a href={company.phoneHref} className="font-semibold underline">{company.phone}</a>.
+          <p className="border-l border-primary pl-3 text-foreground">
+            {errorText(error) ?? "The assistant is unavailable right now."} Call{" "}
+            <a href={company.phoneHref} className="font-semibold underline decoration-primary underline-offset-2">{company.phone}</a>{" "}
+            or try again in a minute.
           </p>
         )}
         <div ref={endRef} />
@@ -231,13 +239,13 @@ export function ChatWidget() {
           aria-label="Your message"
           enterKeyHint="send"
           // 16px on phones: iOS Safari zooms the page when focusing inputs smaller than that.
-          className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary sm:text-sm"
+          className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2.5 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary sm:text-sm"
         />
         <button
           type="submit"
           disabled={busy || !input.trim() || !connected}
           aria-label="Send"
-          className="rounded-sm bg-primary px-3.5 text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40"
+          className={`rounded-sm bg-primary px-3.5 text-primary-foreground transition duration-200 ${ease} hover:bg-primary/90 active:scale-95 disabled:opacity-40 disabled:active:scale-100 ${focus}`}
         >
           <Send className="size-4" />
         </button>
