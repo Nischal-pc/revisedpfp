@@ -203,7 +203,7 @@ export function ChatWidget() {
         {status === "submitted" && (
           <div className="flex items-center gap-1 border-l-2 border-accent py-1 pl-3" aria-label="Assistant is typing">
             {[0, 150, 300].map((d) => (
-              <span key={d} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: `${d}ms` }} />
+              <span key={d} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse" style={{ animationDelay: `${d}ms` }} />
             ))}
           </div>
         )}
