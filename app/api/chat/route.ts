@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isEmail, sendServiceRequest } from "@/lib/contact";
 import { inspectionDue } from "@/lib/inspection-due";
 import { officeStatusLine } from "@/lib/office-hours";
+import { complianceChecklist } from "@/lib/compliance";
 import { company, services, members, companyFaqs, cities, industries, provinces, branches } from "@/lib/site-data";
 
 // Gemini API free tier (no card). Reads GOOGLE_GENERATIVE_AI_API_KEY.
@@ -22,6 +23,9 @@ Urgency triage (use OFFICE STATUS NOW at the end, for the visitor's province; as
 - Impaired or out-of-service system (alarm in trouble or sounding with no fire, sprinkler leak or broken head, closed valve, pump failure, suppression discharged): tell them to call the 24/7 line ${company.emergencyPhone} now, day or night, and mention a fire watch may be required until it is fixed.
 - Not urgent: if their local office is closed, say so and that the team will follow up the next business day; offer to send the request now.
 Never say an office is open or closed unless OFFICE STATUS NOW says so.
+
+If someone asks what fire protection their type of business or building needs, call complianceChecklist with the closest industry (restaurants, hotels and stores = hospitality-and-retail; if nothing fits, building-owners-and-managers).
+Reply with EVERY system the tool returns, one "- " line each: [System](page): its main schedule, plus one owner check if listed. Do not add or drop systems. End by offering a booking that bundles them, and link the industry page.
 
 If someone asks when an inspection is due, or mentions when a system was last inspected, ask which system and the month/year of the last inspection, then call checkInspectionDue (once per system).
 Report ONLY the dates and statuses the tool returns; never calculate dates yourself. Mention that multi-year items assume that date is when that test was last done. Items without a date: just list them.
@@ -80,9 +84,14 @@ export async function POST(req: Request) {
 
 OFFICE STATUS NOW (local time, offices open Mon-Fri 8-5): ${officeStatusLine()}`,
     messages: await convertToModelMessages(messages),
-    maxOutputTokens: 400,
-    stopWhen: isStepCount(4), // up to a couple of tool calls, then the reply
+    maxOutputTokens: 700, // room for a full compliance checklist
+    stopWhen: isStepCount(5), // up to a couple of tool calls, then the reply
     tools: {
+      complianceChecklist: tool({
+        description: "List every fire protection system recommended for an industry, with inspection schedules and owner checks.",
+        inputSchema: z.object({ industrySlug: z.enum(industries.map((i) => i.slug) as [string, ...string[]]) }),
+        execute: async ({ industrySlug }) => complianceChecklist(industrySlug) ?? { error: "Unknown industry" },
+      }),
       checkInspectionDue: tool({
         description: "Work out when a fire protection system's inspections are next due from the last inspection date.",
         inputSchema: z.object({
