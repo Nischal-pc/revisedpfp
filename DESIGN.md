@@ -19,6 +19,8 @@ colors:
   destructive: "oklch(0.5 0.205 27)"
   stamp: "oklch(0.5 0.205 27)"
   rule: "oklch(0.55 0.09 230)"
+  success: "oklch(0.45 0.12 155)"
+  success-signal: "oklch(0.75 0.17 155)"
 typography:
   display:
     fontFamily: "Oswald, Impact, Haettenschweiler, sans-serif"
@@ -79,6 +81,7 @@ PFP Canada’s marketing surfaces borrow the visual grammar of an **AHJ complian
 - **Primary / stamp**: fire-red — seals, CTAs, alarm-level emphasis (committed color on action bands).
 - **Secondary**: near-black dossier cover — utility chrome, footers, authority fields.
 - **Accent / rule**: blueprint cyan — technical hairlines, meta labels, grid rules. Never decorative purple.
+- **Success**: pass-stamp green, used only for a verified state (a request delivered, a system in service) — never for emphasis or decoration. `success` is ink for text and borders on paper; `success-signal` is the status lamp, legible on the charcoal and red chrome. Red stays the action color; green never competes with it.
 - Marketing stays light; dark appears only as cover/authority bands, not as a default theme.
 
 ## Typography
