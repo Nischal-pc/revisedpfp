@@ -79,6 +79,9 @@ export function ChatWidget() {
   const { messages, sendMessage, status, error } = useChat();
   const busy = status === "submitted" || status === "streaming";
   const endRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const pathname = usePathname();
   const connected = useOnline();
   const team = useTeamOnline();
@@ -87,6 +90,14 @@ export function ChatWidget() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
+
+  // Keyboard and screen-reader users land in the panel when it opens and return to the
+  // launcher when it closes, instead of being dropped on <body>.
+  useEffect(() => {
+    if (open) panelRef.current?.focus();
+    else if (wasOpen.current) launcherRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
 
   if (pathname.startsWith("/portal")) return null;
 
@@ -104,6 +115,7 @@ export function ChatWidget() {
   if (!open) {
     return (
       <button
+        ref={launcherRef}
         onClick={() => setOpen(true)}
         aria-label={`Open chat assistant. ${statusLabel}`}
         className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] transition duration-300 ${ease} [@media(max-height:26rem)]:py-2.5 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] active:translate-y-0 active:scale-[0.98] ${focus}`}
@@ -119,8 +131,13 @@ export function ChatWidget() {
 
   return (
     <div
+      ref={panelRef}
       role="dialog"
       aria-label="Chat assistant"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
       // Full-screen sheet on phones (dvh tracks the on-screen keyboard), floating panel from sm up.
       // Height follows the viewport so tall screens get a longer transcript and short ones never
       // overflow; width stays within a readable measure. One entrance moment, static under reduced motion.
