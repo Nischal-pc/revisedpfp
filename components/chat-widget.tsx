@@ -110,7 +110,7 @@ export function ChatWidget() {
 
   // Green only means an office is open (Mon-Fri 8-5 local, not a stat holiday); the AI answers either way.
   const statusLabel = !connected ? "You're offline" : team === null ? "\u00a0" : team ? "Offices open" : "After hours";
-  const dot = team ? "bg-emerald-500" : "border border-current bg-transparent";
+  const dot = team ? "bg-success-signal" : "border border-current bg-transparent";
 
   if (!open) {
     return (
@@ -122,7 +122,7 @@ export function ChatWidget() {
       >
         <span className="relative">
           <MessageSquare className="size-5" strokeWidth={1.75} />
-          {team && connected && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-emerald-500 ring-2 ring-primary" />}
+          {team && connected && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-success-signal ring-2 ring-primary" />}
         </span>
         <span className={`${meta} hidden sm:inline`}>Ask us</span>
       </button>
@@ -217,7 +217,7 @@ export function ChatWidget() {
                   if (p.type === "tool-submitServiceRequest") {
                     if (p.state === "output-available" && (p.output as { ok?: boolean })?.ok)
                       return (
-                        <span key={i} className={`${meta} mb-2 flex w-fit items-center gap-1.5 border border-emerald-700 px-2 py-1 text-emerald-800`}>
+                        <span key={i} className={`${meta} mb-2 flex w-fit items-center gap-1.5 border border-success px-2 py-1 text-success`}>
                           <Check className="size-3.5" strokeWidth={2.5} aria-hidden /> Request sent to our team
                         </span>
                       );
