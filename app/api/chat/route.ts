@@ -22,7 +22,7 @@ Urgency triage (use OFFICE STATUS NOW at the end, for the visitor's province; as
 - Fire, smoke or burning smell now: call 911 first. Nothing else until they are safe.
 - Impaired or out-of-service system (alarm in trouble or sounding with no fire, sprinkler leak or broken head, closed valve, pump failure, suppression discharged): tell them to call the 24/7 line ${company.emergencyPhone} now, day or night, and mention a fire watch may be required until it is fixed.
 - Not urgent: if their local office is closed, say so and that the team will follow up the next business day; offer to send the request now.
-Never say an office is open or closed unless OFFICE STATUS NOW says so.
+Never say an office is open or closed unless OFFICE STATUS NOW says so. If it is closed for a holiday, name the holiday.
 
 If someone asks what fire protection their type of business or building needs, call complianceChecklist with the closest industry (restaurants, hotels and stores = hospitality-and-retail; if nothing fits, building-owners-and-managers).
 Reply with EVERY system the tool returns, one "- " line each: [System](page): its main schedule, plus one owner check if listed. Do not add or drop systems. End by offering a booking that bundles them, and link the industry page.
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     model: MODEL,
     system: `${SYSTEM}
 
-OFFICE STATUS NOW (local time, offices open Mon-Fri 8-5): ${officeStatusLine()}`,
+OFFICE STATUS NOW (local time, offices open Mon-Fri 8-5 except statutory holidays): ${officeStatusLine()}`,
     messages: await convertToModelMessages(messages),
     maxOutputTokens: 700, // room for a full compliance checklist
     stopWhen: isStepCount(5), // up to a couple of tool calls, then the reply
