@@ -19,17 +19,21 @@ import {
 export default function HomePage() {
   return (
     <>
-      {/* Hero: message left, real fleet photo right */}
+      {/* Hero: title block left, full-bleed evidence plane right (DESIGN.md: edge to edge, no
+          floating cards). The text column keeps the site container's left edge so the headline
+          lines up with the letterhead above it; the photo runs off the right of the screen. */}
       <section className="border-b border-border">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-14 pt-10 sm:px-6 md:pt-14 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-14 lg:px-8 lg:pb-20">
-          <div>
-            <h1 className="font-display text-[2.6rem] font-bold leading-[1.02] text-foreground sm:text-5xl lg:text-6xl">
+        <div className="grid items-stretch lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
+          <div className="flex flex-col justify-center px-4 pb-12 pt-10 sm:px-6 md:pt-14 lg:py-24 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-14">
+            {/* Blueprint rule: the margin mark of a code binder, not decoration */}
+            <span className="mb-7 block h-px w-16 bg-accent" aria-hidden="true" />
+            <h1 className="font-display text-[2.6rem] font-bold leading-[1.02] text-foreground sm:text-5xl xl:text-6xl">
               Fire protection services, inspected on schedule.
             </h1>
             <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-muted-foreground">
               Tell us what's due. The local member that serves your city books the visit and replies by the next business day.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
               <Button asChild size="lg" className="font-semibold">
                 <Link href="/contact">
                   Request service
@@ -46,13 +50,13 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative aspect-[4/3] overflow-hidden bg-muted lg:aspect-square">
+          <div className="relative aspect-[4/3] bg-muted sm:aspect-[16/9] lg:aspect-auto lg:min-h-[34rem]">
             <Image
               src={company.heroImage}
               alt="Fire Protection Services Canada service vans"
               fill
               priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
+              sizes="(max-width: 1024px) 100vw, 55vw"
               className="object-cover"
             />
           </div>

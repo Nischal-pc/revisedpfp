@@ -19,6 +19,12 @@
         ],
         "createdAt": "2026-07-25T17:28:35.449Z",
         "reason": "AHJ dossier world uses blueprint grid as native material on cover plates"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "2.6rem",
+        "createdAt": "2026-12-04T01:35:10.226Z",
+        "reason": "Pre-existing hero headline size (app/(marketing)/page.tsx L25), not part of this change; user asked to keep the existing design unchanged"
       }
     ]
   }
