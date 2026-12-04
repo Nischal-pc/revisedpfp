@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Check, MessageSquare, Phone, Send, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
 import { company } from "@/lib/site-data";
 import { officeStatus } from "@/lib/office-hours";
 
@@ -14,6 +14,9 @@ const STARTERS = [
   "Are our inspections due?",
   "I need a quote",
 ];
+
+// Offered after an answer: the next step a building manager actually takes.
+const FOLLOW_UPS = ["Book an inspection", "Is my system due?", "What does it cost?"];
 
 // Only markdown links [label](url); no lookbehind so older iOS Safari can parse it.
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
@@ -76,20 +79,23 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status, error } = useChat();
+  const { messages, sendMessage, status, error, stop, regenerate } = useChat();
   const busy = status === "submitted" || status === "streaming";
   const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const [atBottom, setAtBottom] = useState(true);
   const pathname = usePathname();
   const connected = useOnline();
   const team = useTeamOnline();
 
-  // Braces matter: an effect must return nothing or a cleanup function.
+  // Follow the reply only while the reader is already at the bottom; scrolling up to re-read an
+  // earlier answer must not yank them back down mid-stream.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, status]);
+    if (atBottom) endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, status, atBottom]);
 
   // Keyboard and screen-reader users land in the panel when it opens and return to the
   // launcher when it closes, instead of being dropped on <body>.
@@ -97,6 +103,17 @@ export function ChatWidget() {
     if (open) panelRef.current?.focus();
     else if (wasOpen.current) launcherRef.current?.focus();
     wasOpen.current = open;
+  }, [open]);
+
+  // Document-level, not on the panel: clicking a suggestion removes the button that had focus, and
+  // a panel-scoped handler would stop firing once focus fell back to <body>.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   if (pathname.startsWith("/portal")) return null;
@@ -111,6 +128,8 @@ export function ChatWidget() {
   // Green only means an office is open (Mon-Fri 8-5 local, not a stat holiday); the AI answers either way.
   const statusLabel = !connected ? "You're offline" : team === null ? "\u00a0" : team ? "Offices open" : "After hours";
   const dot = team ? "bg-success-signal" : "border border-current bg-transparent";
+  const lastIsAnswer = messages.length > 0 && messages[messages.length - 1].role === "assistant";
+  const showFollowUps = status === "ready" && lastIsAnswer && connected && !error;
 
   if (!open) {
     return (
@@ -135,9 +154,6 @@ export function ChatWidget() {
       role="dialog"
       aria-label="Chat assistant"
       tabIndex={-1}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") setOpen(false);
-      }}
       // Full-screen sheet on phones (dvh tracks the on-screen keyboard), floating panel from sm up.
       // Height follows the viewport so tall screens get a longer transcript and short ones never
       // overflow; width stays within a readable measure. One entrance moment, static under reduced motion.
@@ -181,7 +197,15 @@ export function ChatWidget() {
         </p>
       )}
 
-      <div className={`flex-1 space-y-5 overflow-y-auto overscroll-contain bg-background px-4 py-5 text-sm leading-relaxed [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] [@media(max-height:26rem)]:space-y-3 [@media(max-height:26rem)]:py-3`} aria-live="polite">
+      <div
+        ref={logRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
+        }}
+        className={`relative flex-1 space-y-5 overflow-y-auto overscroll-contain bg-background px-4 py-5 text-sm leading-relaxed [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] [@media(max-height:26rem)]:space-y-3 [@media(max-height:26rem)]:py-3`}
+        aria-live="polite"
+      >
         {messages.length === 0 && (
           <div className="space-y-4">
             <p className="text-pretty text-foreground">
@@ -213,7 +237,16 @@ export function ChatWidget() {
             <div key={m.id} className="mr-4 border-l border-accent pl-3 text-foreground">
               <div className="whitespace-pre-wrap break-words">
                 {m.parts.map((p, i) => {
-                  if (p.type === "text") return <Rich key={i} text={p.text} />;
+                  if (p.type === "text")
+                    return (
+                      <span key={i}>
+                        <Rich text={p.text} />
+                        {/* Caret on the answer still being written, so a pause reads as "working", not "finished" */}
+                        {status === "streaming" && m.id === messages[messages.length - 1].id && (
+                          <span className="ml-0.5 inline-block h-[1em] w-[0.4em] translate-y-[0.12em] bg-accent motion-safe:animate-pulse" aria-hidden />
+                        )}
+                      </span>
+                    );
                   if (p.type === "tool-submitServiceRequest") {
                     if (p.state === "output-available" && (p.output as { ok?: boolean })?.ok)
                       return (
@@ -237,15 +270,50 @@ export function ChatWidget() {
             ))}
           </div>
         )}
+        {showFollowUps && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {FOLLOW_UPS.map((q) => (
+              <button
+                key={q}
+                onClick={() => send(q)}
+                className={`rounded-sm border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground ${focus}`}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+
         {error && (
-          <p className="border-l border-primary pl-3 text-foreground">
-            {errorText(error) ?? "The assistant is unavailable right now."} Call{" "}
-            <a href={company.phoneHref} className="font-semibold underline decoration-primary underline-offset-2">{company.phone}</a>{" "}
-            or try again in a minute.
-          </p>
+          <div className="border-l border-primary pl-3 text-foreground">
+            <p>
+              {errorText(error) ?? "The assistant is unavailable right now."} Call{" "}
+              <a href={company.phoneHref} className="font-semibold underline decoration-primary underline-offset-2">{company.phone}</a>{" "}
+              or try again.
+            </p>
+            <button
+              onClick={() => regenerate()}
+              className={`mt-2 inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-foreground/40 ${focus}`}
+            >
+              <RotateCw className="size-3.5" aria-hidden /> Try again
+            </button>
+          </div>
         )}
         <div ref={endRef} />
       </div>
+
+      {/* Reading an earlier answer while a new one streams in: offer the way back instead of forcing it */}
+      {!atBottom && messages.length > 0 && (
+        <button
+          onClick={() => {
+            setAtBottom(true);
+            endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+          }}
+          className={`absolute inset-x-0 bottom-[4.5rem] mx-auto flex w-fit items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-1.5 text-xs font-medium shadow-[0_6px_16px_-8px_oklch(0.2_0.02_260/0.5)] transition-colors hover:border-foreground/40 ${focus}`}
+        >
+          <ArrowDown className="size-3.5" aria-hidden /> Latest
+        </button>
+      )}
 
       <form
         className={`flex gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [@media(max-height:26rem)]:p-2`}
@@ -264,13 +332,15 @@ export function ChatWidget() {
           // 16px on phones: iOS Safari zooms the page when focusing inputs smaller than that.
           className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2.5 text-base outline-none transition-colors placeholder:text-muted-foreground pointer-coarse:min-h-11 focus:border-primary focus:ring-1 focus:ring-primary sm:text-sm"
         />
+        {/* While an answer streams, the same slot stops it: one control, never two competing buttons */}
         <button
-          type="submit"
-          disabled={busy || !input.trim() || !connected}
-          aria-label="Send"
+          type={busy ? "button" : "submit"}
+          onClick={busy ? () => stop() : undefined}
+          disabled={busy ? false : !input.trim() || !connected}
+          aria-label={busy ? "Stop generating" : "Send"}
           className={`grid shrink-0 place-items-center rounded-sm bg-primary px-3.5 text-primary-foreground transition duration-200 ${ease} pointer-coarse:min-w-11 hover:bg-primary/90 active:scale-95 disabled:opacity-40 disabled:active:scale-100 ${focus}`}
         >
-          <Send className="size-4" />
+          {busy ? <Square className="size-3.5 fill-current" /> : <Send className="size-4" />}
         </button>
       </form>
     </div>
