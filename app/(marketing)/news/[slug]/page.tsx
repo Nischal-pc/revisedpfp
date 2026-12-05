@@ -149,7 +149,7 @@ export default async function PostDetailPage({ params }: { params: RouteParams }
         </div>
 
         {/* Article Footer Actions */}
-        <div className="mt-12 border-t border-border pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="fx-rise mt-12 border-t border-border pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-2">
             <span className="font-display text-xs text-muted-foreground">
               Share bulletin:

@@ -152,7 +152,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
             Every member offers every service, to the CAN/ULC and NFPA standards your province&apos;s fire code names.
             Book them together in one request.
           </p>
-          <ul className="mt-8 grid border-t border-border md:grid-cols-2">
+          <ul className="fx-rise-seq mt-8 grid border-t border-border md:grid-cols-2">
             {services.map((s) => (
               <li
                 key={s.slug}
@@ -194,7 +194,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
               Outside these? Send a request anyway and we&apos;ll find the member that can reach your building.
             </p>
           </div>
-          <ul className="grid gap-x-8 border-t border-border sm:grid-cols-2">
+          <ul className="fx-fan-seq grid gap-x-8 border-t border-border sm:grid-cols-2">
             {memberCities.map((c) => (
               <li key={c.slug} className="border-b border-border">
                 <Link

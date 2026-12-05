@@ -26,11 +26,11 @@ export default function IndustriesPage() {
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-20 lg:px-8">
         <h2 className="sr-only">Client types</h2>
         {/* 5 items: two wide on top, three below */}
-        <ul className="grid gap-6 md:grid-cols-6">
+        <ul className="fx-rise-seq grid gap-6 md:grid-cols-6">
           {industries.map((industry, i) => (
             <li key={industry.slug} className={i < 2 ? "md:col-span-3" : "md:col-span-2"}>
               <Link href={`/industries/${industry.slug}`} className="group block">
-                <div className={`relative overflow-hidden bg-muted ${i < 2 ? "aspect-[16/9]" : "aspect-[4/3]"}`}>
+                <div className={`fx-clip relative overflow-hidden bg-muted ${i < 2 ? "aspect-[16/9]" : "aspect-[4/3]"}`}>
                   <Image
                     src={industry.image}
                     alt=""

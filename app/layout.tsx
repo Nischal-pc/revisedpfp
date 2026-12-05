@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import { SessionProvider } from "@/components/providers/session-provider";
 import "./globals.css";
+import "./fx-3d.css";
 
 const archivo = Archivo({
   subsets: ["latin"],

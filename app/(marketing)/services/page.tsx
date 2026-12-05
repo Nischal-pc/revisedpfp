@@ -24,9 +24,11 @@ export default function ServicesPage() {
       {/* SERVICES GRID */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 md:py-20">
 <h2 className="sr-only">All services</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="fx-rise-seq grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {services.map((service) => (
-            <ServiceCard key={service.slug} service={service} />
+            <div key={service.slug}>
+              <ServiceCard service={service} />
+            </div>
           ))}
         </div>
       </section>

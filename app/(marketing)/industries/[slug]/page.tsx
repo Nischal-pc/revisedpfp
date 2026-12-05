@@ -65,7 +65,7 @@ export default async function IndustryDetailPage({
           {/* Left Media Frame with dossier corner marks */}
           <div className="lg:col-span-6">
             <div className="relative">
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+              <div className="fx-clip relative aspect-[4/3] w-full overflow-hidden bg-muted">
                 <Image
                   src={industry.image || "/placeholder.svg"}
                   alt={industry.name}

@@ -98,7 +98,7 @@ export default async function CareersPage() {
 
       {/* What you get: photo + two-column list */}
       <section className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[1fr_1.1fr] lg:gap-16 lg:px-8">
-        <div className="relative aspect-[4/3] overflow-hidden bg-muted lg:aspect-auto">
+        <div className="fx-clip relative aspect-[4/3] overflow-hidden bg-muted lg:aspect-auto">
           <Image src={company.fleetImage} alt={`${company.name} service fleet`} fill sizes="(max-width: 1024px) 100vw, 45vw" className="object-cover" />
         </div>
         <div>

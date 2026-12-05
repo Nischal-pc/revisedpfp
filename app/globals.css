@@ -173,13 +173,55 @@
     animation: pfp-fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
   }
 
+  /* Scroll-driven reveals, reusing the pfp-fade-up vocabulary above.
+     Guarded twice on purpose: the hidden start state is only ever applied where the animation can
+     actually run, so a browser without scroll timelines - or a reader who prefers less motion -
+     gets the finished layout rather than invisible content. Runs off the main thread. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .reveal-up {
+        animation: pfp-fade-up linear both;
+        animation-timeline: view();
+        animation-range: entry 4% cover 26%;
+      }
+      /* Sequence a group: each item settles just after the one to its left. Cycles every four, so a
+         four-column row reads left to right and the next row starts over. */
+      .reveal-seq > * {
+        animation: pfp-fade-up linear both;
+        animation-timeline: view();
+        animation-range: entry calc(2% + var(--i, 0) * 3%) cover calc(24% + var(--i, 0) * 3%);
+      }
+      .reveal-seq > *:nth-child(4n + 2) { --i: 1; }
+      .reveal-seq > *:nth-child(4n + 3) { --i: 2; }
+      .reveal-seq > *:nth-child(4n + 4) { --i: 3; }
+      /* The ruled margin mark draws itself in as the section arrives. */
+      .reveal-rule {
+        transform-origin: left;
+        animation: pfp-rule-draw linear both;
+        animation-timeline: view();
+        animation-range: entry 6% cover 22%;
+      }
+    }
+  }
+
+  @keyframes pfp-rule-draw {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+
+  .animate-rule-draw {
+    transform-origin: left;
+    animation: pfp-rule-draw 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .animate-fade-up,
     .animate-fade-up-delay,
     .animate-fade-up-delay-2,
     .animate-fade-up-delay-3,
     .animate-bar-fill,
-    .animate-border-grow {
+    .animate-border-grow,
+    .animate-rule-draw {
       animation: none;
     }
   }

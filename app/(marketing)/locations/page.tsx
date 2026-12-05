@@ -164,7 +164,7 @@ export default function LocationsPage() {
                   </div>
                 </div>
 
-                <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                <div className="fx-fan-seq mt-6 grid gap-4 lg:grid-cols-2">
                   {provinceMembers.map((m) => (
                     <MemberCard key={m.slug} member={m} />
                   ))}
@@ -179,7 +179,7 @@ export default function LocationsPage() {
               <h2 className="font-display text-2xl font-bold text-foreground">Service lines for all four provinces</h2>
               
             </div>
-            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+            <div className="fx-fan-seq mt-6 grid gap-4 lg:grid-cols-2">
               {serviceLines.map((m) => (
                 <MemberCard key={m.slug} member={m} />
               ))}
