@@ -14,6 +14,9 @@ export const metadata: Metadata = {
     "Seven local members and two specialist service lines across British Columbia, Alberta, Saskatchewan and Manitoba. Every member offers every service.",
 };
 
+// Members whose own branch page lives on this site. Add a slug here once its page is reviewed.
+const MEMBERS_WITH_PAGE = ["parkland-fire-protection"];
+
 function MemberCard({ member }: { member: Member }) {
   const memberCities = cities.filter((c) => c.memberSlug === member.slug);
   return (
@@ -79,16 +82,27 @@ function MemberCard({ member }: { member: Member }) {
             </Link>
           ))}
         </div>
-        {member.website && (
-          <a
-            href={member.website}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
+        {/* Members with a page here keep visitors on site; the rest still link to their own site. */}
+        {MEMBERS_WITH_PAGE.includes(member.slug) ? (
+          <Link
+            href={`/locations/${member.slug}`}
+            className="inline-flex items-center gap-1 font-display text-xs font-semibold text-primary hover:underline"
           >
-            {member.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-            <ExternalLink className="size-3" />
-          </a>
+            About {member.name}
+            <Icon icon={ArrowRight} size={12} />
+          </Link>
+        ) : (
+          member.website && (
+            <a
+              href={member.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
+            >
+              {member.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              <ExternalLink className="size-3" />
+            </a>
+          )
         )}
       </div>
     </div>

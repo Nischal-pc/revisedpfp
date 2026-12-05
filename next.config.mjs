@@ -26,7 +26,7 @@ const legacyRedirects = [
   ["/join-our-team", "/careers"],
   ["/resources", "/news"],
   ["/resources/requirements", "/services"],
-  ["/locations/:member", "/locations"],
+  // /locations/:member now renders a real member page; unknown slugs redirect to /locations there.
   ["/emergency-lighting-monthly-test", "/news/emergency-lighting-monthly-test"],
   ["/annual-fire-alarm-inspection", "/news/annual-fire-alarm-inspection"],
   ["/sprinkler-inspections-nfpa-25", "/news/sprinkler-inspections-nfpa-25"],
