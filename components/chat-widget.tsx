@@ -4,8 +4,9 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDown, ArrowRight, Check, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
 import { company } from "@/lib/site-data";
+import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
 import { officeStatus } from "@/lib/office-hours";
 
 const STARTERS = [
@@ -71,6 +72,8 @@ function useTeamOnline() {
   return online;
 }
 
+const CHAT_STORE = "fpsc-chat";
+
 const meta = "font-display text-xs uppercase tracking-[0.2em]";
 // One exponential ease-out for every transition in the widget.
 const ease = "ease-[cubic-bezier(0.16,1,0.3,1)]";
@@ -78,8 +81,19 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
+  // The panel stays mounted while it folds away; `closing` drives the exit, then it unmounts.
+  const [closing, setClosing] = useState(false);
+  const hasOpened = useRef(false);
+  // How many messages came back from storage: those are already part of the conversation, so they
+  // should not fly in one by one when the panel is next opened. Anything after them is new.
+  const restoredCount = useRef(0);
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status, error, stop, regenerate } = useChat();
+  // One photo at a time: a building manager sends the panel or the tag, not an album. Held as a
+  // data URL because that is the shape the chat transport wants, and it needs no object-URL cleanup.
+  const [photo, setPhoto] = useState<{ url: string; name: string; type: string } | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { messages, setMessages, sendMessage, status, error, stop, regenerate } = useChat();
   const busy = status === "submitted" || status === "streaming";
   const endRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -97,6 +111,54 @@ export function ChatWidget() {
     if (atBottom) endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, status, atBottom]);
 
+  // Carry the conversation across a page change or a refresh. sessionStorage, not localStorage:
+  // it follows this visit only, so a shared office machine never shows the next person the last
+  // one's questions, and nobody comes back next week to a stale thread.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(CHAT_STORE);
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length) {
+        setMessages(parsed);
+        restoredCount.current = parsed.length;
+      }
+    } catch {
+      sessionStorage.removeItem(CHAT_STORE);
+    }
+  }, [setMessages]);
+
+  useEffect(() => {
+    if (status !== "ready" && status !== "error") return;
+    try {
+      // Strip photos before saving: a data URL or two would exhaust sessionStorage and lose the
+      // whole thread. The text of the exchange is what is worth resuming.
+      const light = messages.slice(-20).map((m) => ({
+        ...m,
+        parts: (m.parts ?? []).filter((p) => p.type !== "file"),
+      }));
+      if (messages.length) sessionStorage.setItem(CHAT_STORE, JSON.stringify(light));
+      else sessionStorage.removeItem(CHAT_STORE);
+    } catch {
+      // storage full or blocked (private mode): the chat still works, it just will not resume
+    }
+  }, [messages, status]);
+
+  // Let the panel fold away before it unmounts. Reduced motion skips straight to closed, and a
+  // timer backs up the animation in case it never runs.
+  const closePanel = () => {
+    if (closing) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setOpen(false);
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+    }, 420);
+  };
+
   // Keyboard and screen-reader users land in the panel when it opens and return to the
   // launcher when it closes, instead of being dropped on <body>.
   useEffect(() => {
@@ -110,19 +172,61 @@ export function ChatWidget() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closePanel();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, closing]);
 
   if (pathname.startsWith("/portal")) return null;
 
   const send = (text: string) => {
     text = text.trim();
-    if (!text || busy || !connected) return;
-    sendMessage({ text });
+    // A photo on its own is a complete question here ("what is this?"), so text is only required
+    // when there is nothing attached.
+    if ((!text && !photo) || busy || !connected) return;
+    const files = photo
+      ? [{ type: "file" as const, mediaType: photo.type, url: photo.url, filename: photo.name }]
+      : undefined;
+    // The page they are on is context the answer should start from; the server resolves it against
+    // known slugs, so nothing typed into the URL reaches the prompt.
+    sendMessage(
+      { text: text || "What is this, and what service does it need?", files },
+      { body: { page: pathname } },
+    );
     setInput("");
+    clearPhoto();
+  };
+
+  const clearPhoto = () => {
+    setPhoto(null);
+    setPhotoError("");
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoError("");
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("That file is not a photo.");
+      return;
+    }
+    const shrunk = await shrinkImage(file).catch(() => file);
+    if (shrunk.size > MAX_IMAGE_BYTES) {
+      setPhotoError("That photo is too large to send. Try a smaller one.");
+      return;
+    }
+    try {
+      const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(shrunk);
+      });
+      setPhoto({ url, name: shrunk.name, type: shrunk.type });
+    } catch {
+      setPhotoError("That photo could not be read. Try another.");
+    }
   };
 
   // Green only means an office is open (Mon-Fri 8-5 local, not a stat holiday); the AI answers either way.
@@ -135,9 +239,13 @@ export function ChatWidget() {
     return (
       <button
         ref={launcherRef}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          hasOpened.current = true;
+          setOpen(true);
+        }}
+        data-returning={hasOpened.current || undefined}
         aria-label={`Open chat assistant. ${statusLabel}`}
-        className={`fx-chat-launcher fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] transition duration-300 ${ease} [@media(max-height:26rem)]:py-2.5 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] active:translate-y-0 active:scale-[0.98] ${focus}`}
+        className={`fx-chat-launcher fx-tilt fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] ${ease} [@media(max-height:26rem)]:py-2.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] ${focus}`}
       >
         <span className="fx-chat-icon relative">
           <MessageSquare className="size-5" strokeWidth={1.75} />
@@ -153,6 +261,7 @@ export function ChatWidget() {
       ref={panelRef}
       role="dialog"
       aria-label="Chat assistant"
+      data-closing={closing || undefined}
       tabIndex={-1}
       // Full-screen sheet on phones (dvh tracks the on-screen keyboard), floating panel from sm up.
       // Height follows the viewport so tall screens get a longer transcript and short ones never
@@ -173,7 +282,7 @@ export function ChatWidget() {
             </p>
           </div>
           {/* -m-1 keeps the enlarged tap area from pushing the header taller */}
-          <button onClick={() => setOpen(false)} aria-label="Close chat" className={`-m-1 grid size-9 place-items-center rounded-sm text-secondary-foreground/80 transition-colors pointer-coarse:size-11 hover:bg-secondary-foreground/10 hover:text-secondary-foreground ${focus}`}>
+          <button onClick={closePanel} aria-label="Close chat" className={`-m-1 grid size-9 place-items-center rounded-sm text-secondary-foreground/80 transition-colors pointer-coarse:size-11 hover:bg-secondary-foreground/10 hover:text-secondary-foreground ${focus}`}>
             <X className="size-5" />
           </button>
         </div>
@@ -229,13 +338,19 @@ export function ChatWidget() {
           </div>
         )}
 
-        {messages.map((m) =>
+        {messages.map((m, mi) =>
           m.role === "user" ? (
-            <div key={m.id} className="fx-chat-msg-user ml-auto w-fit max-w-[85%] rounded-sm bg-secondary px-3 py-2 text-secondary-foreground">
-              {m.parts.map((p, i) => (p.type === "text" ? <span key={i} className="whitespace-pre-wrap break-words">{p.text}</span> : null))}
+            <div key={m.id} className={`${mi < restoredCount.current ? "" : "fx-chat-msg-user"} ml-auto w-fit max-w-[85%] rounded-sm bg-secondary px-3 py-2 text-secondary-foreground`}>
+              {m.parts.map((p, i) => {
+                if (p.type === "text") return <span key={i} className="whitespace-pre-wrap break-words">{p.text}</span>;
+                if (p.type === "file" && p.mediaType?.startsWith("image/"))
+                  // eslint-disable-next-line @next/next/no-img-element -- a data URL from this chat
+                  return <img key={i} src={p.url} alt="Photo you sent" className="mb-1.5 max-h-44 w-full rounded-sm object-cover" />;
+                return null;
+              })}
             </div>
           ) : (
-            <div key={m.id} className="fx-chat-msg-bot mr-4 border-l border-accent pl-3 text-foreground">
+            <div key={m.id} className={`${mi < restoredCount.current ? "" : "fx-chat-msg-bot"} mr-4 border-l border-accent pl-3 text-foreground`}>
               <div className="whitespace-pre-wrap break-words">
                 {m.parts.map((p, i) => {
                   if (p.type === "text")
@@ -318,12 +433,49 @@ export function ChatWidget() {
       )}
 
       <form
-        className={`flex gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [@media(max-height:26rem)]:p-2`}
+        className={`flex flex-wrap gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [@media(max-height:26rem)]:p-2`}
         onSubmit={(e) => {
           e.preventDefault();
           send(input);
         }}
       >
+        {/* The photo waiting to be sent, with a way to drop it */}
+        {photo && (
+          <div className="flex w-full items-center gap-3 border border-border bg-background p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, not a served asset */}
+            <img src={photo.url} alt="" className="size-12 shrink-0 object-cover" />
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+              Photo ready to send. Add a note if it helps, or just send it.
+            </p>
+            <button
+              type="button"
+              onClick={clearPhoto}
+              aria-label="Remove photo"
+              className={`grid size-8 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground ${focus}`}
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+        {photoError && <p className="w-full text-xs text-primary">{photoError}</p>}
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => pickPhoto(e.target.files?.[0])}
+        />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={!connected || busy}
+          aria-label="Attach a photo"
+          title="Attach a photo of the system"
+          className={`grid shrink-0 place-items-center rounded-sm border border-border px-3 text-muted-foreground transition-colors pointer-coarse:min-w-11 hover:border-foreground/40 hover:text-foreground disabled:opacity-40 ${focus}`}
+        >
+          <ImagePlus className="size-4" />
+        </button>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -338,7 +490,7 @@ export function ChatWidget() {
         <button
           type={busy ? "button" : "submit"}
           onClick={busy ? () => stop() : undefined}
-          disabled={busy ? false : !input.trim() || !connected}
+          disabled={busy ? false : (!input.trim() && !photo) || !connected}
           aria-label={busy ? "Stop generating" : "Send"}
           className={`grid shrink-0 place-items-center rounded-sm bg-primary px-3.5 text-primary-foreground transition duration-200 ${ease} pointer-coarse:min-w-11 hover:bg-primary/90 active:scale-95 disabled:opacity-40 disabled:active:scale-100 ${focus}`}
         >

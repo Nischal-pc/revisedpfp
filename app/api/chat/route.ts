@@ -10,6 +10,48 @@ import { company, services, members, companyFaqs, cities, industries, provinces,
 // Gemini API free tier (no card). Reads GOOGLE_GENERATIVE_AI_API_KEY.
 const MODEL = google("gemini-3.5-flash-lite");
 
+/**
+ * What the visitor is reading, as a label built from our own data.
+ *
+ * The path arrives from the browser, so it is untrusted: it is matched against known slugs and only
+ * our own names are ever put in the prompt. An unrecognised path returns null rather than being
+ * echoed back, which would be a way to write into the system prompt.
+ */
+function pageLabel(path: unknown): string | null {
+  if (typeof path !== "string" || path.length > 120) return null;
+  const [, section, slug] = path.split("?")[0].split("#")[0].split("/");
+  if (!section) return "the home page";
+  const find = <T extends { slug: string }>(list: T[]) => (slug ? list.find((x) => x.slug === slug) : undefined);
+  switch (section) {
+    case "services": {
+      const s = find(services);
+      return s ? `the ${s.name} service page` : "the services index";
+    }
+    case "service-areas": {
+      const c = find(cities);
+      return c ? `the ${c.name}, ${c.provinceCode} service-area page` : "the service areas index";
+    }
+    case "industries": {
+      const i = find(industries);
+      return i ? `the ${i.name} industry page` : "the industries index";
+    }
+    case "locations": {
+      const m = find(members);
+      return m ? `the ${m.name} member page` : "the locations index";
+    }
+    case "news":
+      return slug ? "a news article" : "the news index";
+    case "contact":
+      return "the contact page";
+    case "about":
+      return "the about page";
+    case "careers":
+      return "the careers page";
+    default:
+      return null;
+  }
+}
+
 const SYSTEM = `You are the website assistant for ${company.name} (${company.shortName}).
 Answer ONLY from the site data below. If the answer isn't there, say you don't know and point the visitor to ${company.phone} or ${company.email}.
 Never invent prices, dates, certifications or availability. Keep answers short (2-4 sentences) and friendly.
@@ -27,7 +69,9 @@ Never say an office is open or closed unless OFFICE STATUS NOW says so. If it is
 If someone asks what fire protection their type of business or building needs, call complianceChecklist with the closest industry (restaurants, hotels and stores = hospitality-and-retail; if nothing fits, building-owners-and-managers).
 Reply with EVERY system the tool returns, one "- " line each: [System](page): its main schedule, plus one owner check if listed. Do not add or drop systems. End by offering a booking that bundles them, and link the industry page.
 
-If someone asks when an inspection is due, or mentions when a system was last inspected, ask which system and the month/year of the last inspection, then call checkInspectionDue (once per system).
+If a visitor sends a photo, say what the equipment appears to be and what service it needs, in plain words. Read only what is actually visible: a tag date, a gauge in or out of the green, a missing pin, an obstruction, a trouble light. Never guess a model number, a manufacturer, a capacity or a date that is not legible, and never declare a system compliant or safe from a photo - a technician has to verify it on site. If the photo is unclear, say what a better shot would show. Then offer the booking.
+
+If someone asks when an inspection is due, or mentions when a system was last inspected, ask which system and the month/year of the last inspection, then call checkInspectionDue (once per system). If they are reading a service page and say "this" or name no system, that page's system is the one they mean: say so and ask only for the last inspection date.
 Report ONLY the dates and statuses the tool returns; never calculate dates yourself. Mention that multi-year items assume that date is when that test was last done. Items without a date: just list them.
 If anything is overdue or due soon, offer to book it (the service-request flow below).
 If they want service, a quote or an inspection, offer to send the request for them right here. Collect, a few at a time: name, phone or email, city, building type, which systems, and anything urgent.
@@ -62,8 +106,9 @@ export async function POST(req: Request) {
   hits.set(ip, [...recent, now]);
 
   let messages: UIMessage[];
+  let page: unknown;
   try {
-    ({ messages } = await req.json());
+    ({ messages, page } = await req.json());
     if (!Array.isArray(messages)) throw new Error();
   } catch {
     return Response.json({ error: "Invalid request" }, { status: 400 });
@@ -72,17 +117,52 @@ export async function POST(req: Request) {
     console.error("GOOGLE_GENERATIVE_AI_API_KEY not set; chat disabled");
     return Response.json({ error: "Chat unavailable" }, { status: 503 });
   }
+  const reading = pageLabel(page);
+
   // Cap history and input size so one visitor can't burn the free quota.
   messages = messages.slice(-10);
-  if (JSON.stringify(messages).length > 8000) {
+
+  // Photos are measured separately from text. A single 200 KB photo is ~270k characters of data URL,
+  // so one text budget covering both would either reject every photo or let text run wild.
+  const isImage = (p: { type?: string; mediaType?: string }) =>
+    p.type === "file" && typeof p.mediaType === "string" && p.mediaType.startsWith("image/");
+
+  // Only the newest photo is worth paying for: re-sending every photo in the thread on every turn
+  // multiplies the bill for pixels the model has already described back to the visitor in words.
+  let keptNewestImage = false;
+  messages = [...messages].reverse().map((m) => {
+    const parts = (m.parts ?? []).filter((p) => {
+      if (!isImage(p)) return true;
+      if (keptNewestImage) return false;
+      keptNewestImage = true;
+      return true;
+    });
+    return parts.length === m.parts?.length ? m : { ...m, parts };
+  }).reverse();
+
+  const imageParts = messages.flatMap((m) => (m.parts ?? []).filter(isImage)) as { url?: string }[];
+  if (imageParts.length > 1) {
+    return Response.json({ error: "Send one photo at a time." }, { status: 413 });
+  }
+  const imageBytes = imageParts.reduce((n, p) => n + (p.url?.length ?? 0), 0);
+  if (imageBytes > 1_600_000) {
+    return Response.json({ error: "That photo is too large. Try a smaller one." }, { status: 413 });
+  }
+  const textSize = JSON.stringify(messages.map((m) => (m.parts ?? []).filter((p) => !isImage(p)))).length;
+  if (textSize > 8000) {
     return Response.json({ error: "Message too long." }, { status: 413 });
   }
 
   const result = streamText({
     model: MODEL,
-    system: `${SYSTEM}
-
-OFFICE STATUS NOW (local time, offices open Mon-Fri 8-5 except statutory holidays): ${officeStatusLine()}`,
+    system: [
+      SYSTEM,
+      `OFFICE STATUS NOW (local time, offices open Mon-Fri 8-5 except statutory holidays): ${officeStatusLine()}`,
+      reading &&
+        `THE VISITOR IS READING: ${reading}. Open your first reply from there when it is relevant - name the system or city they are looking at instead of asking what they need. Drop it the moment they ask about something else, and never mention it twice.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
     messages: await convertToModelMessages(messages),
     maxOutputTokens: 700, // room for a full compliance checklist
     stopWhen: isStepCount(5), // up to a couple of tool calls, then the reply
