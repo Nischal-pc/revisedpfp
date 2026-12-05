@@ -25,5 +25,6 @@ export default async function AdminLayout({
     }
   }
 
-  return <>{children}</>;
+  // Admin screens are work tools: keep the site-wide scroll animations off here.
+  return <div data-fx-off className="contents">{children}</div>;
 }

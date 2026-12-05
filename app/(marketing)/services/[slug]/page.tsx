@@ -124,7 +124,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
 
         {/* Sidebar */}
         <aside className="space-y-8 lg:sticky lg:top-24 lg:self-start">
-          <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+          <div className="fx-clip relative aspect-[4/3] overflow-hidden bg-muted">
             <Image
               src={service.image}
               alt={`${service.name} equipment`}

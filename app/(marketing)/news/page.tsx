@@ -62,7 +62,7 @@ export default async function NewsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+          <div className="fx-rise-seq grid gap-8 md:grid-cols-2 lg:grid-cols-3">
             {allPosts.map((post) => {
               const formattedDate = post.publishedAt
                 ? new Date(post.publishedAt).toLocaleDateString("en-CA", {

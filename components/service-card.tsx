@@ -7,7 +7,7 @@ export function ServiceCard({ service }: { service: Service }) {
   return (
     <Link
       href={`/services/${service.slug}`}
-      className="group flex flex-col overflow-hidden border border-border bg-card transition-[border-color,transform] duration-200 hover:border-foreground/30 active:translate-y-px"
+      className="fx-tilt group flex h-full flex-col overflow-hidden border border-border bg-card hover:border-foreground/30"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
         <Image

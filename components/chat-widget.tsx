@@ -137,9 +137,9 @@ export function ChatWidget() {
         ref={launcherRef}
         onClick={() => setOpen(true)}
         aria-label={`Open chat assistant. ${statusLabel}`}
-        className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] transition duration-300 ${ease} [@media(max-height:26rem)]:py-2.5 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] active:translate-y-0 active:scale-[0.98] ${focus}`}
+        className={`fx-chat-launcher fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] transition duration-300 ${ease} [@media(max-height:26rem)]:py-2.5 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] active:translate-y-0 active:scale-[0.98] ${focus}`}
       >
-        <span className="relative">
+        <span className="fx-chat-icon relative">
           <MessageSquare className="size-5" strokeWidth={1.75} />
           {team && connected && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-success-signal ring-2 ring-primary" />}
         </span>
@@ -156,8 +156,9 @@ export function ChatWidget() {
       tabIndex={-1}
       // Full-screen sheet on phones (dvh tracks the on-screen keyboard), floating panel from sm up.
       // Height follows the viewport so tall screens get a longer transcript and short ones never
-      // overflow; width stays within a readable measure. One entrance moment, static under reduced motion.
-      className={`fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-card text-card-foreground caret-primary transition duration-300 ${ease} selection:bg-primary/15 motion-safe:starting:translate-y-4 starting:opacity-0 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(42rem,calc(100dvh-2.5rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-sm sm:border sm:border-border sm:shadow-[0_24px_48px_-20px_oklch(0.2_0.02_260/0.35)] xl:w-[27rem]`}
+      // overflow; width stays within a readable measure. Entrance: .fx-chat-panel (3D unfold from the
+      // launcher corner, app/fx-3d.css); a plain fade under reduced motion.
+      className={`fx-chat-panel fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-card text-card-foreground caret-primary selection:bg-primary/15 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(42rem,calc(100dvh-2.5rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-sm sm:border sm:border-border sm:shadow-[0_24px_48px_-20px_oklch(0.2_0.02_260/0.35)] xl:w-[27rem]`}
     >
       {/* Charcoal cover strip, like the site's utility bar */}
       <div className={`bg-secondary px-4 pb-3 pt-[max(0.875rem,env(safe-area-inset-top))] text-secondary-foreground [@media(max-height:26rem)]:pb-2 [@media(max-height:26rem)]:pt-2`}>
@@ -211,9 +212,9 @@ export function ChatWidget() {
             <p className="text-pretty text-foreground">
               Ask about services, inspection schedules, or which local member serves your city.
             </p>
-            <ul className="border-t border-border" aria-label="Common questions">
-              {STARTERS.map((q) => (
-                <li key={q} className="border-b border-border">
+            <ul className="fx-chat-seq border-t border-border" aria-label="Common questions">
+              {STARTERS.map((q, qi) => (
+                <li key={q} className="border-b border-border" style={{ "--i": qi } as React.CSSProperties}>
                   <button
                     onClick={() => send(q)}
                     disabled={!connected}
@@ -230,11 +231,11 @@ export function ChatWidget() {
 
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="ml-auto w-fit max-w-[85%] rounded-sm bg-secondary px-3 py-2 text-secondary-foreground">
+            <div key={m.id} className="fx-chat-msg-user ml-auto w-fit max-w-[85%] rounded-sm bg-secondary px-3 py-2 text-secondary-foreground">
               {m.parts.map((p, i) => (p.type === "text" ? <span key={i} className="whitespace-pre-wrap break-words">{p.text}</span> : null))}
             </div>
           ) : (
-            <div key={m.id} className="mr-4 border-l border-accent pl-3 text-foreground">
+            <div key={m.id} className="fx-chat-msg-bot mr-4 border-l border-accent pl-3 text-foreground">
               <div className="whitespace-pre-wrap break-words">
                 {m.parts.map((p, i) => {
                   if (p.type === "text")
@@ -264,17 +265,18 @@ export function ChatWidget() {
         )}
 
         {status === "submitted" && (
-          <div className="flex items-center gap-1 border-l border-accent py-1.5 pl-3" role="status" aria-label="Assistant is typing">
+          <div className="fx-chat-typing flex items-center gap-1 border-l border-accent py-1.5 pl-3" role="status" aria-label="Assistant is typing">
             {[0, 150, 300].map((d) => (
-              <span key={d} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse" style={{ animationDelay: `${d}ms` }} />
+              <span key={d} className="fx-chat-dot size-1.5 rounded-full bg-muted-foreground" style={{ animationDelay: `${d}ms` }} />
             ))}
           </div>
         )}
         {showFollowUps && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {FOLLOW_UPS.map((q) => (
+          <div className="fx-chat-seq flex flex-wrap gap-2 pt-1">
+            {FOLLOW_UPS.map((q, qi) => (
               <button
                 key={q}
+                style={{ "--i": qi } as React.CSSProperties}
                 onClick={() => send(q)}
                 className={`rounded-sm border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground ${focus}`}
               >

@@ -56,7 +56,7 @@ export default function AboutPage() {
             </Button>
           </div>
         </div>
-        <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+        <div className="fx-clip relative aspect-[16/10] overflow-hidden bg-muted">
           <Image
             src={company.fleetImage}
             alt={`${company.name} service fleet`}

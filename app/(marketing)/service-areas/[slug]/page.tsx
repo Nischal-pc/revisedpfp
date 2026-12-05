@@ -77,7 +77,7 @@ export default async function CityPage({
           {/* Left: Media Frame with dossier reticles */}
           <div className="lg:col-span-6">
             <div className="relative">
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+              <div className="fx-clip relative aspect-[4/3] w-full overflow-hidden bg-muted">
                 <Image
                   src={city.image}
                   alt={`Fire protection services in ${city.name}, ${city.province}`}

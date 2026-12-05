@@ -58,7 +58,7 @@ export function PageHero({
 
         <h1
           className={cn(
-            "max-w-3xl font-display text-4xl font-bold leading-[1.05] text-foreground md:text-5xl",
+            "fx-title-in max-w-3xl font-display text-4xl font-bold leading-[1.05] text-foreground md:text-5xl",
             eyebrow ? "mt-3" : "mt-8",
           )}
         >

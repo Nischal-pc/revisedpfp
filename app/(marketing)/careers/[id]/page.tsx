@@ -115,7 +115,7 @@ export default async function JobDetailPage({ params }: PageProps) {
             <h2 className="font-display text-xl font-bold text-foreground mb-6">
               Mandatory Qualifications &amp; Trade Tickets
             </h2>
-            <ul className="grid gap-3 sm:grid-cols-1">
+            <ul className="fx-rise-seq grid gap-3 sm:grid-cols-1">
               {job.requirements.map((req, idx) => (
                 <li
                   key={idx}
@@ -132,7 +132,7 @@ export default async function JobDetailPage({ params }: PageProps) {
         )}
 
         {/* Application Action Card */}
-        <div className="mt-12 relative border border-border bg-muted/60 p-6 md:p-8 text-foreground shadow-xs">
+        <div className="fx-rise mt-12 relative border border-border bg-muted/60 p-6 md:p-8 text-foreground shadow-xs">
           <h3 className="font-display text-lg font-bold text-foreground">
             Ready to apply?
           </h3>
