@@ -21,6 +21,8 @@ colors:
   rule: "oklch(0.55 0.09 230)"
   success: "oklch(0.45 0.12 155)"
   success-signal: "oklch(0.75 0.17 155)"
+  spark-core: "oklch(0.9 0.14 70)"
+  spark-edge: "oklch(0.65 0.21 35 / 0.7)"
 typography:
   display:
     fontFamily: "Oswald, Impact, Haettenschweiler, sans-serif"
@@ -43,6 +45,7 @@ rounded:
   sm: "1px"
   md: "2px"
   lg: "2px"
+  plate: "22px"
 spacing:
   section: "5rem"
   gutter: "1.25rem"
@@ -81,6 +84,7 @@ PFP Canada’s marketing surfaces borrow the visual grammar of an **AHJ complian
 - **Primary / stamp**: fire-red — seals, CTAs, alarm-level emphasis (committed color on action bands).
 - **Secondary**: near-black dossier cover — utility chrome, footers, authority fields.
 - **Accent / rule**: blueprint cyan — technical hairlines, meta labels, grid rules. Never decorative purple.
+- **Spark**: ember orange (`spark-core`) fading to ember red (`spark-edge`), used only for the live ember particles drifting over the hero footage. Never for text, UI or emphasis — it is footage lighting, not a brand colour.
 - **Success**: pass-stamp green, used only for a verified state (a request delivered, a system in service) — never for emphasis or decoration. `success` is ink for text and borders on paper; `success-signal` is the status lamp, legible on the charcoal and red chrome. Red stays the action color; green never competes with it.
 - Marketing stays light; dark appears only as cover/authority bands, not as a default theme.
 
@@ -106,6 +110,7 @@ PFP Canada’s marketing surfaces borrow the visual grammar of an **AHJ complian
 ## Shapes
 
 - Near-zero radius (1–2px). Forms and seals are cut square like tags and binders.
+- The one exception is `rounded.plate` (22px), for a photographic plate that tips in 3D on scroll: at that scale a square edge reads as a rendering artefact rather than a cut edge. Chrome and forms stay square.
 - Avoid pill clusters; use ruled lists and tabular rows.
 
 ## Components
