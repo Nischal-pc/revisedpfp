@@ -28,13 +28,18 @@ export function HeroReel() {
             style={{ "--i": i } as React.CSSProperties}
             aria-hidden={i === 0 ? undefined : true}
           >
+            {/* Only the first shot is part of the first impression: it is the LCP element. The rest
+                are not seen for 5s+, so they are explicitly de-prioritised and compressed harder -
+                otherwise four full-screen photos compete with the hero for bandwidth and delay it. */}
             <Image
               src={s.src}
               alt={i === 0 ? s.alt : ""}
               fill
               priority={i === 0}
+              loading={i === 0 ? "eager" : "lazy"}
+              fetchPriority={i === 0 ? "high" : "low"}
               sizes="100vw"
-              quality={80}
+              quality={i === 0 ? 80 : 65}
               style={{ objectPosition: s.pos }}
               className="fx-reel-img object-cover"
             />

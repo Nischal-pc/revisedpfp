@@ -379,7 +379,7 @@
 }
 
 .fx-clip {
-  border-radius: 22px;
+  border-radius: var(--radius-plate);
   overflow: hidden;
 }
 
@@ -460,6 +460,14 @@
   4%, 24% { opacity: 1; }
   28%, 100% { opacity: 0; }
 }
+/* Deck feel without the cost: the plates are dealt past each other vertically while the camera move
+   inside each shot supplies the 3D. A translateZ here would re-rasterise five full-screen photos
+   every frame (measured: 16.9ms -> 50ms p95); a 2D offset is a compositor-only move. */
+@keyframes fx-reel-deck {
+  0% { transform: translate3d(0, 2.2%, 0); }
+  4%, 24% { transform: translate3d(0, 0, 0); }
+  28%, 100% { transform: translate3d(0, -2.2%, 0); }
+}
 @keyframes fx-reel-cam {
   0% {
     transform: translate3d(var(--kx), var(--ky), 0) rotateY(var(--kr)) rotateX(var(--kt, 0deg)) scale(1.26);
@@ -476,7 +484,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .fx-reel-bar { display: flex; }
   .fx-reel-shot {
-    animation: fx-reel-shot var(--fx-reel-len) linear infinite;
+    animation:
+      fx-reel-shot var(--fx-reel-len) linear infinite,
+      fx-reel-deck var(--fx-reel-len) cubic-bezier(0.33, 0, 0.2, 1) infinite;
     animation-delay: calc(var(--i) * var(--fx-reel-step) - 1s);
   }
   .fx-reel-shot:first-child {
@@ -553,7 +563,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: radial-gradient(circle, oklch(0.9 0.14 70) 0%, oklch(0.65 0.21 35 / 0.7) 40%, transparent 70%);
+  background: radial-gradient(circle, var(--spark-core) 0%, var(--spark-edge) 40%, transparent 70%);
   opacity: 0;
   --dx: 30px;
 }
@@ -581,6 +591,19 @@
     transform: translate3d(0, 6%, -260px) rotateX(19deg) rotateY(-3.5deg) scale(0.86);
   }
 }
+/* Phone hero: a gentler version of the same camera idea, driven by the section leaving the screen. */
+@keyframes fx-vh-media-sm {
+  from { transform: translate3d(0, 0, 0) rotateX(0deg) scale(1); }
+  to { transform: translate3d(0, -4%, -120px) rotateX(9deg) scale(0.94); }
+}
+@keyframes fx-vh-copy-sm {
+  to { opacity: 0; transform: translate3d(0, -8vh, 60px); }
+}
+/* The shadow grows and deepens as the plate lifts away from the page. */
+@keyframes fx-vh-shadow {
+  from { opacity: 0; transform: scale(0.7); }
+  to { opacity: 1; transform: scale(1); }
+}
 /* The copy tips away with the plate instead of sliding flat up the screen. */
 @keyframes fx-vh-copy {
   to {
@@ -602,6 +625,34 @@
     pointer-events: none;
     background: linear-gradient(105deg, transparent 42%, oklch(1 0 0 / 0.16) 50%, transparent 58%);
     animation: fx-sweep 5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  }
+
+  /* Phones and short windows: most visitors are here, so the hero still gets depth - just without
+     the sticky pin, which is what makes pinned 3D stutter on mobile. The plate tips and recedes as
+     it leaves, the copy lifts ahead of it. Transform/opacity only, no pinning, no re-raster. */
+  @media (max-width: 1023px), (max-height: 639px) {
+    @supports (animation-timeline: view()) {
+      /* Named timeline on the section, not view() on the media: the stage is overflow:hidden, which
+         makes it the media's nearest scroll container, and a view() timeline there never advances. */
+      .fx-vhero {
+        view-timeline: --fx-vh-sm block;
+      }
+      .fx-vhero-stage {
+        perspective: 900px;
+        perspective-origin: 50% 30%;
+      }
+      .fx-vhero-media {
+        transform-origin: 50% 100%;
+        animation: fx-vh-media-sm linear both;
+        animation-timeline: --fx-vh-sm;
+        animation-range: exit 0% exit 100%;
+      }
+      .fx-vhero-copy {
+        animation: fx-vh-copy-sm linear both;
+        animation-timeline: --fx-vh-sm;
+        animation-range: exit 0% exit 85%;
+      }
+    }
   }
 
   /* Desktop: pin the hero for a short stretch; the video tips back in 3D into a card. */
@@ -630,6 +681,27 @@
         animation: fx-vh-copy linear both;
         animation-timeline: --fx-vh;
         animation-range: contain 0% contain 70%;
+      }
+      /* Contact shadow: the plate only reads as an object once it casts one. The blur is static and
+         the element is small, so the frame cost is a fade and a scale on one composited layer -
+         never an animated box-shadow or filter, which repaint. */
+      .fx-vhero-stage::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        left: 9%;
+        right: 9%;
+        bottom: 4%;
+        height: 5.5rem;
+        pointer-events: none;
+        border-radius: 50%;
+        background: radial-gradient(50% 50% at 50% 50%, oklch(0.2 0.025 260 / 0.5), transparent 72%);
+        filter: blur(26px);
+        opacity: 0;
+        transform: scale(0.7);
+        animation: fx-vh-shadow linear both;
+        animation-timeline: --fx-vh;
+        animation-range: contain 0% contain 100%;
       }
     }
   }
@@ -755,10 +827,33 @@
   40% { transform: perspective(80px) translate3d(0, -5px, 14px) rotateX(-40deg); opacity: 1; }
 }
 @keyframes fx-chat-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Closing folds the panel back toward the launcher it came from. An entrance without an exit is
+   what makes an otherwise polished panel feel unfinished - it just blinks out. */
+@keyframes fx-chat-fold-away {
+  from {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(30px, 44px, -140px) rotateX(18deg) rotateY(-14deg) scale(0.88);
+  }
+}
+/* Coming back after a close: no entrance delay, the button simply catches the folding panel. */
+@keyframes fx-chat-return {
+  from { opacity: 0; transform: perspective(600px) translate3d(0, 10px, -40px) rotateX(-45deg); }
+  to { opacity: 1; transform: perspective(600px) translate3d(0, 0, 0) rotateX(0deg); }
+}
 
 .fx-chat-panel {
   transform-origin: 100% 100%;
   animation: fx-chat-fade 200ms ease both;
+}
+/* .fx-tilt sets position:relative for its highlight, and this file loads after Tailwind's
+   utilities, so it would win over the launcher's `fixed` and drop the button to the end of the
+   page. The launcher pins itself here instead. */
+.fx-chat-launcher.fx-tilt {
+  position: fixed;
 }
 @media (prefers-reduced-motion: no-preference) {
   .fx-chat-launcher {
@@ -771,12 +866,16 @@
     animation: fx-chat-icon-turn 7s cubic-bezier(0.45, 0, 0.2, 1) 2s infinite;
   }
   .fx-chat-launcher:hover .fx-chat-icon { animation-play-state: paused; }
-  /* Hover: the button leans toward the pointer like a physical key. */
-  .fx-chat-launcher:hover {
-    transform: perspective(500px) rotateX(16deg) rotateY(-10deg);
+  /* Hover tilt now tracks the pointer (.fx-tilt, driven by components/fx-tilt.tsx) instead of
+     snapping to one fixed angle, and carries a highlight that follows the cursor across the face. */
+  .fx-chat-launcher[data-returning] {
+    animation: fx-chat-return 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .fx-chat-panel {
     animation: fx-chat-unfold 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .fx-chat-panel[data-closing] {
+    animation: fx-chat-fold-away 300ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
   }
   @media (max-width: 639px) {
     /* Full-screen sheet on phones: rise in 3D from the bottom instead of the corner. */
