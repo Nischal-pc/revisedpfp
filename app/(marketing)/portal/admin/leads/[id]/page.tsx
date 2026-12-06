@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Mail, MessagesSquare, Phone } from "lucide-react";
 import { getChat, getLead } from "@/lib/leads";
+import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, Transcript, meta } from "@/components/admin/leads-view";
 import { LeadActions, LocalTime, SummaryButton } from "@/components/admin/leads-ui";
 
@@ -20,9 +21,13 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const lead = await getLead(id);
+  const ctx = await getStaffContext();
+  if (!ctx) redirect("/portal/admin/signin");
+  const scope = scopeOf(ctx);
+  // Outside the coordinator's member company reads exactly like a lead that does not exist.
+  const lead = await getLead(id, scope);
   if (!lead) notFound();
-  const chat = lead.sessionId ? await getChat(lead.sessionId) : null;
+  const chat = lead.sessionId ? await getChat(lead.sessionId, scope) : null;
   const tel = lead.phone ? `tel:${lead.phone.replace(/[^\d+]/g, "")}` : null;
   const subject = encodeURIComponent(`Your ${KIND_LABEL[lead.kind].toLowerCase()} with Fire Protection Services Canada`);
 

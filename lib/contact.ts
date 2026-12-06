@@ -24,6 +24,12 @@ export function servingMember(city = "") {
   return c ? getMember(c.memberSlug)?.name : undefined;
 }
 
+/** The routing key (slug) of the member serving a city; what a lead is filed under. */
+export function servingMemberSlug(city = "") {
+  const name = city.split(",")[0].trim().toLowerCase();
+  return cities.find((c) => c.name.toLowerCase() === name)?.memberSlug;
+}
+
 /** Emails a service request to the office via Resend. Returns an error message for the visitor, or null on success. */
 export async function sendServiceRequest(r: ServiceRequest): Promise<string | null> {
   const key = process.env.RESEND_API_KEY;

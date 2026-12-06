@@ -25,6 +25,8 @@ export async function POST(req: Request) {
     email: String(body.email ?? ""),
     password: String(body.password ?? ""),
     role,
+    memberSlug: typeof body.memberSlug === "string" && body.memberSlug ? body.memberSlug : null,
+    onCall: body.onCall === true,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
   return NextResponse.json({ ok: true, id: result.id });

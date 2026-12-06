@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getRole, getSession } from "@/lib/auth/server";
 import { listStaff } from "@/lib/team";
 import { TeamView } from "@/components/admin/team-view";
+import { LOCAL_MEMBERS } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Team" };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function TeamPage() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
-      <TeamView staff={staff} currentUserId={session?.user?.id ?? ""} />
+      <TeamView staff={staff} currentUserId={session?.user?.id ?? ""} memberOptions={LOCAL_MEMBERS} />
     </main>
   );
 }

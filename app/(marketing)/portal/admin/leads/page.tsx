@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { AlertTriangle, MessagesSquare, Search } from "lucide-react";
 import { leadCounts, listChats, listLeads } from "@/lib/leads";
+import { getStaffContext, isScoped, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, meta } from "@/components/admin/leads-view";
 import { LocalTime } from "@/components/admin/leads-ui";
 
@@ -11,12 +13,15 @@ type Search = { status?: string; kind?: string; q?: string; tab?: string };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
+  const ctx = await getStaffContext();
+  if (!ctx) redirect("/portal/admin/signin");
+  const scope = scopeOf(ctx);
   const tab = sp.tab === "chats" ? "chats" : "leads";
   const status = sp.status ?? "open";
   const [counts, rows, chats] = await Promise.all([
-    leadCounts(),
-    tab === "leads" ? listLeads({ status: status === "all" ? undefined : status, kind: sp.kind, q: sp.q }) : Promise.resolve([]),
-    tab === "chats" ? listChats({ limit: 150 }) : Promise.resolve([]),
+    leadCounts(scope),
+    tab === "leads" ? listLeads({ status: status === "all" ? undefined : status, kind: sp.kind, q: sp.q }, scope) : Promise.resolve([]),
+    tab === "chats" ? listChats({ limit: 150 }, scope) : Promise.resolve([]),
   ]);
 
   const tabCls = (on: boolean) =>
@@ -51,7 +56,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <nav className="mt-6 flex gap-6 border-b border-border" aria-label="Views">
         <Link href="/portal/admin/leads" className={tabCls(tab === "leads")}>Requests and sign-ups</Link>
         <Link href="/portal/admin/leads?tab=chats" className={tabCls(tab === "chats")}>
-          <MessagesSquare className="size-4" aria-hidden /> All chats
+          <MessagesSquare className="size-4" aria-hidden /> {isScoped(scope) ? "Chats from my leads" : "All chats"}
         </Link>
       </nav>
 

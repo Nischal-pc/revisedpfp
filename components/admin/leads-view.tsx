@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Bot, CircleDot, User } from "lucide-react";
 import type { ChatMessage, Lead } from "@/lib/db/schema";
 import { LocalTime, SignOutButton } from "@/components/admin/leads-ui";
-import { getRole, getSession } from "@/lib/auth/server";
+import { getStaffContext, memberName } from "@/lib/staff";
 
 export const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em]";
 
@@ -30,8 +30,9 @@ export const LABEL_TEXT: Record<string, string> = {
 const ROLE_NAME: Record<string, string> = { admin: "Admin", coordinator: "Coordinator" };
 
 export async function AdminShell({ title, back, children, actions }: { title: string; back?: { href: string; label: string }; children: React.ReactNode; actions?: React.ReactNode }) {
-  const [session, role] = await Promise.all([getSession(), getRole()]);
-  const who = session?.user;
+  const ctx = await getStaffContext();
+  const who = ctx;
+  const role = ctx?.role ?? null;
   // The Dashboard is admin-only and sends a coordinator straight back here, so offering the link
   // would be a button that appears to do nothing.
   const showBack = back && !(role !== "admin" && back.href.startsWith("/portal/admin/dashboard"));
@@ -57,7 +58,9 @@ export async function AdminShell({ title, back, children, actions }: { title: st
                 <p className="min-w-0 text-right text-xs leading-tight">
                   <span className="block truncate font-semibold text-foreground">{who.name || who.email}</span>
                   <span className="block truncate text-muted-foreground">
-                    {role ? `${ROLE_NAME[role] ?? role} · ` : ""}{who.email}
+                    {role ? `${ROLE_NAME[role] ?? role}` : ""}
+                    {role === "coordinator" ? ` · ${memberName(ctx?.memberSlug) ?? "All members"}` : ""}
+                    {" · "}{who.email}
                   </span>
                 </p>
                 <SignOutButton />

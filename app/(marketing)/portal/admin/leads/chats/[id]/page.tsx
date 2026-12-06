@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getChat } from "@/lib/leads";
+import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, Transcript } from "@/components/admin/leads-view";
 import { LocalTime, SummaryButton } from "@/components/admin/leads-ui";
 
@@ -9,7 +10,9 @@ export const metadata: Metadata = { title: "Chat", robots: { index: false } };
 
 export default async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const chat = await getChat(id);
+  const ctx = await getStaffContext();
+  if (!ctx) redirect("/portal/admin/signin");
+  const chat = await getChat(id, scopeOf(ctx));
   if (!chat) notFound();
   const { session, messages, leads } = chat;
   return (
