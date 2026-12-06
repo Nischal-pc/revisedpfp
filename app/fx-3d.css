@@ -1033,14 +1033,40 @@
 
 
 /* ==========================================================================
-   Round chat launcher, in the pattern Intercom / Drift / HubSpot use: brand circle, white bubble,
-   unread badge while a greeting waits, status dot. Transform/opacity only; off under reduced motion.
+   Round chat launcher (the Intercom / Drift pattern), built to hold its edge on any background:
+   a lit gradient for depth, a fine light ring so it never melts into a red or dark hero, and a
+   two-layer shadow (tight contact + soft ambient). It stays while the chat is open and morphs
+   bubble -> chevron as the close control. Transform/opacity only; motion off under reduced motion.
    ========================================================================== */
-@keyframes fx-chat-wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-12deg) scale(1.05); }
-  50% { transform: rotate(9deg) scale(1.05); }
-  75% { transform: rotate(-5deg); }
+.fx-chat-round {
+  background: radial-gradient(120% 120% at 30% 20%, oklch(0.6 0.2 27) 0%, var(--primary) 55%, oklch(0.44 0.19 27) 100%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.28),
+    0 0 0 1.5px oklch(1 0 0 / 0.75),
+    0 2px 4px oklch(0.2 0.02 260 / 0.25),
+    0 14px 32px -8px oklch(0.5 0.205 27 / 0.55);
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease;
+}
+.fx-chat-round:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.3),
+    0 0 0 1.5px oklch(1 0 0 / 0.85),
+    0 3px 6px oklch(0.2 0.02 260 / 0.25),
+    0 20px 40px -10px oklch(0.5 0.205 27 / 0.65);
+}
+.fx-chat-round:active { transform: scale(0.95); }
+.fx-chat-glyph-chat, .fx-chat-glyph-close { transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease; }
+.fx-chat-glyph-close { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+.fx-chat-round[data-open] .fx-chat-glyph-chat { opacity: 0; transform: rotate(90deg) scale(0.5); }
+.fx-chat-round[data-open] .fx-chat-glyph-close { opacity: 1; transform: none; }
+.fx-chat-hint { opacity: 0; transform: translate(8px, -50%); transition: opacity 200ms ease, transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fx-chat-round:hover .fx-chat-hint, .fx-chat-round:focus-visible .fx-chat-hint { opacity: 1; transform: translate(0, -50%); }
+.fx-chat-teaser { transform-origin: 92% 100%; }
+
+@keyframes fx-chat-type {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-3px); }
 }
 @keyframes fx-chat-breathe {
   0% { box-shadow: 0 0 0 0 oklch(0.75 0.17 155 / 0.6); }
@@ -1055,12 +1081,16 @@
   70% { opacity: 1; transform: scale(1.08); }
   to { opacity: 1; transform: scale(1); }
 }
-.fx-chat-teaser { transform-origin: 92% 100%; }
 @media (prefers-reduced-motion: no-preference) {
-  /* The round button pops in instead of the old 3D flip, which read oddly on a circle */
-  .fx-chat-launcher.fx-chat-round { animation: fx-chat-pop 520ms cubic-bezier(0.16, 1, 0.3, 1) 500ms backwards; }
-  .fx-chat-launcher.fx-chat-round[data-returning] { animation: fx-chat-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .fx-chat-launcher:hover .fx-chat-bubble { animation: fx-chat-wiggle 600ms ease-in-out; }
+  .fx-chat-launcher.fx-chat-round { animation: fx-chat-pop 560ms cubic-bezier(0.16, 1, 0.3, 1) 500ms backwards; }
+  .fx-chat-launcher.fx-chat-round[data-returning] { animation: none; }
+  /* The dots "type" twice as it lands, then rest; again on hover. Never loops forever. */
+  .fx-chat-typing-dot { animation: fx-chat-type 700ms ease-in-out calc(1100ms + var(--d)) 2; }
+  .fx-chat-round:hover .fx-chat-typing-dot { animation: fx-chat-type 700ms ease-in-out var(--d) infinite; }
   .fx-chat-launcher[data-live] .fx-chat-led { animation: fx-chat-breathe 2.4s ease-out infinite; }
   .fx-chat-teaser { animation: fx-chat-teaser-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-chat-round, .fx-chat-round:hover, .fx-chat-round:active { transform: none; }
+  .fx-chat-glyph-chat, .fx-chat-glyph-close, .fx-chat-hint { transition: opacity 150ms ease; }
 }
