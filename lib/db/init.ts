@@ -1,3 +1,4 @@
+import { generateRef } from "@/lib/ref";
 import { db } from "./index";
 import { members } from "@/lib/site-data";
 
@@ -212,6 +213,21 @@ export async function ensureDatabaseReady() {
     await addColumnIfMissing("leads", "source", "TEXT");
     await addColumnIfMissing("leads", "source_detail", "TEXT");
     await addColumnIfMissing("leads", "lost_reason", "TEXT");
+    await addColumnIfMissing("leads", "ref", "TEXT");
+    // Every lead gets a reference, including ones saved before references existed. Unique, but
+    // several NULLs are allowed, so the index can exist before the backfill finishes.
+    await db.$client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS leads_ref ON leads (ref)`);
+    const missing = await db.$client.execute(`SELECT id FROM leads WHERE ref IS NULL`);
+    for (const row of missing.rows) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await db.$client.execute({ sql: `UPDATE leads SET ref = ? WHERE id = ? AND ref IS NULL`, args: [generateRef(), String(row.id ?? (row as unknown as unknown[])[0])] });
+          break;
+        } catch {
+          // a duplicate reference (vanishingly rare): try another
+        }
+      }
+    }
     await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_member ON leads (member_slug, status, created_at);`);
     await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_assigned ON leads (assigned_to, status);`);
 

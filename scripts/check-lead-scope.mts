@@ -271,6 +271,35 @@ try {
     const fb = (await raw.execute({ sql: "SELECT labels FROM chat_sessions WHERE id = ?", args: ["sess-feedback-00000001"] })).rows[0] as any;
     const ev = (await raw.execute({ sql: "SELECT text FROM chat_messages WHERE session_id = ? AND role = 'event'", args: ["sess-feedback-00000001"] })).rows.map((r: any) => r.text);
     ok("it labels the chat and logs the event", String(fb.labels).includes("rated-unhelpful") && ev.includes("Rated an answer not helpful"));
+
+    console.log("request tracking:");
+    const { generateRef, normalizeRef } = await import("../lib/ref");
+    const { contactMatches, toTrackView, tokenValid, trackToken } = await import("../lib/track");
+    const { getLeadByRef, getLeadRef } = await import("../lib/leads");
+    const many = new Set(Array.from({ length: 5000 }, generateRef));
+    ok("references look like FPSC-XXXXXX with no 0 O 1 I L", [...many].every((r) => /^FPSC-[2-9A-HJKMNP-Z]{6}$/.test(r)));
+    ok("5000 references, no repeats", many.size === 5000);
+    const sample = [...many][0];
+    const bare = sample.slice(5);
+    ok("typed variants are understood", [sample, sample.toLowerCase(), bare, `fpsc ${bare}`, `FPSC${bare}`, ` ${sample} `].every((x) => normalizeRef(x) === sample));
+    ok("nonsense is rejected", [normalizeRef("FPSC-12345"), normalizeRef("FPSC-0OIL11"), normalizeRef(""), normalizeRef("FPSC-ABCDEFG")].every((x) => x === null));
+    const tl = await createLead({ kind: "service", name: "Track Me", phone: "(306) 555-0177", email: "Track.Me@Example.com", city: "Winnipeg", details: "private note text" });
+    const tref = await getLeadRef(tl!);
+    ok("every new lead gets a reference", !!tref && /^FPSC-/.test(tref));
+    const byRef = await getLeadByRef(tref!);
+    ok("a lead can be found by its reference", byRef?.id === tl);
+    ok("email match ignores case and spaces", contactMatches(byRef!, "  track.me@example.COM "));
+    ok("phone match ignores formatting", contactMatches(byRef!, "306.555.0177") && contactMatches(byRef!, "+1 306 555 0177"));
+    ok("wrong email or phone does not match", !contactMatches(byRef!, "someone@example.com") && !contactMatches(byRef!, "306-555-0100") && !contactMatches(byRef!, ""));
+    const view = toTrackView(byRef!);
+    const json = JSON.stringify(view);
+    ok("the customer view has no name, email, phone or notes", !/Track Me|example\.com|555|private note/i.test(json), json);
+    ok("status 'new' reads as received, with the local team", view.status === "received" && view.team?.name === "PF Protection");
+    process.env.BETTER_AUTH_SECRET ||= "test-secret-for-tracking";
+    const tok = trackToken(tref!)!;
+    ok("the emailed link token verifies, a wrong one does not", tokenValid(tref!, tok) && !tokenValid(tref!, tok.replace(/.$/, (c) => (c === "A" ? "B" : "A"))) && !tokenValid(tref!, "short"));
+    ok("a token for one reference does not open another", !tokenValid([...many][1], tok));
+    ok("search finds a lead by its reference", (await listLeads({ status: "all", q: tref! }, all)).some((l) => l.id === tl));
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

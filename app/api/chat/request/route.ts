@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { clip, isEmail, sendServiceRequest } from "@/lib/contact";
+import { clip, isEmail, sendServiceRequest, servingMember } from "@/lib/contact";
 import { verifyEmail } from "@/lib/email-verify";
-import { createLead, leadUrl, validSessionId } from "@/lib/leads";
+import { createLead, getLeadRef, leadUrl, validSessionId } from "@/lib/leads";
 import { classifySource } from "@/lib/source";
+import { sendRequestConfirmation } from "@/lib/customer-email";
 
 // Posted by the request card inside the chat. Contact details come straight here from the
 // visitor's browser and never pass through the AI model (Gemini free-tier terms: no personal data).
@@ -65,13 +66,18 @@ export async function POST(req: Request) {
     urgent: /\[Out of service\]/.test(deficiencies),
     name, phone, email: isEmail(email) ? email : undefined, city, buildingType, systems, details, deficiencies,
   });
+  const ref = leadId ? await getLeadRef(leadId) : null;
   const error = await sendServiceRequest({
     name, phone: phone || undefined, email: isEmail(email) ? email : undefined, city, services: systems, message, source: "Chat assistant",
     dashboardUrl: leadId ? leadUrl(leadId) : undefined,
+    ref,
   });
   // The lead is safely on the dashboard, so an office-email failure is ours to fix, not the customer's:
   // telling them it failed would make them retry or give up on a request we already have.
   if (error && !leadId) return NextResponse.json({ error }, { status: 502 });
   if (error) console.error("Lead", leadId, "saved but office email failed:", error);
-  return NextResponse.json({ ok: true });
+  // Their copy, with the reference and a status link. Best effort: never holds up the response.
+  const customerEmail = isEmail(email) ? email : null;
+  if (ref && customerEmail) await sendRequestConfirmation({ to: customerEmail, name, ref, teamName: servingMember(city) ?? null });
+  return NextResponse.json({ ok: true, ref });
 }
