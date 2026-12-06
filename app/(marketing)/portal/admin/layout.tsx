@@ -23,6 +23,15 @@ export default async function AdminLayout({
     (p) => pathname === p || pathname.startsWith(p + "/"),
   );
 
+  if (isPublicPath) {
+    // Someone already signed in who opens the sign-in page (the footer's "Staff sign in") is sent
+    // to their own landing page. This checks the session itself, not just that a cookie exists, so
+    // a stale cookie gets the sign-in form instead of a redirect loop.
+    const role = await getRole();
+    if (role === "admin") redirect("/portal/admin/dashboard");
+    if (role === "coordinator") redirect("/portal/admin/leads");
+  }
+
   if (!isPublicPath) {
     // Server-side session check: this runs before any client JS
     const role = await getRole();
