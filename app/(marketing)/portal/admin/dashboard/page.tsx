@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { signOut, useSession } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,18 +176,13 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-muted/30 pb-16">
-      {/* Admin Header */}
-      <header className="border-b border-border bg-background sticky top-0 z-40">
+      {/* Admin bar. This page renders inside the public site layout, whose header is already pinned
+          at the top (68px + 1px border) and carries the logo. Pinning this bar to top-0 as well put
+          the two on top of each other as soon as the page scrolled, so it sticks just below the
+          public header instead, and leaves the logo to it rather than showing a second one. */}
+      <header className="border-b border-border bg-background sticky top-[69px] z-30">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="relative size-9 shrink-0">
-              <Image
-                src="/firecanada/fpsc-mark.svg"
-                alt="FPSC mark"
-                fill
-                className="object-contain"
-              />
-            </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
