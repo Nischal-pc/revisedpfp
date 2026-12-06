@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDown, ArrowRight, ImagePlus, Phone, RotateCw, Send, Square, ThumbsDown, ThumbsUp, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ChevronDown, ImagePlus, MessageCircle, Phone, RotateCw, Send, Square, ThumbsDown, ThumbsUp, WifiOff, X } from "lucide-react";
 import { company, services } from "@/lib/site-data";
 import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
 import { CHAT_ASK_EVENT, CHAT_FINISH_EVENT, chatSessionId, clearChatSession, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
@@ -356,59 +356,78 @@ export function ChatWidget() {
   const lastIsAnswer = messages.length > 0 && messages[messages.length - 1].role === "assistant";
   const showFollowUps = status === "ready" && lastIsAnswer && connected && !error;
 
-  if (!open) {
-    const openChat = (ask?: string) => {
-      hasOpened.current = true;
-      dismissTeaser();
-      setOpen(true);
-      if (ask) window.setTimeout(() => send(ask), 60);
-    };
-    return (
-      <>
-        {teaser && (
-          <div
-            role="status"
-            className="fx-chat-teaser fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+4.75rem)] right-[max(1.25rem,env(safe-area-inset-right))] z-50 w-[min(17rem,calc(100vw-2.5rem))] border border-border border-t-2 border-t-primary bg-card p-3 pr-9 text-sm text-card-foreground shadow-[0_18px_40px_-18px_oklch(0.2_0.02_260/0.45)]"
-          >
-            <button type="button" onClick={() => openChat(teaser.ask)} className={`block text-left leading-snug ${focus}`}>
-              {teaser.text}
-              <span className="mt-2 flex items-center gap-1 font-display text-xs uppercase tracking-[0.16em] text-primary">
-                Ask now <ArrowRight className="size-3.5" aria-hidden />
-              </span>
-            </button>
-            <button type="button" onClick={dismissTeaser} aria-label="Dismiss" className={`absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-sm text-muted-foreground hover:text-foreground ${focus}`}>
-              <X className="size-4" />
-            </button>
-          </div>
-        )}
-        <button
-          ref={launcherRef}
-          onClick={() => openChat()}
-          data-returning={hasOpened.current || undefined}
-          data-live={(team && connected) || undefined}
-          aria-label={`Open chat assistant. ${statusLabel}`}
-          className={`fx-chat-launcher fx-tilt group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-stretch shadow-[0_14px_34px_-14px_oklch(0.2_0.02_260/0.55)] ${ease} hover:shadow-[0_20px_40px_-14px_oklch(0.2_0.02_260/0.6)] ${focus}`}
+  const live = team && connected;
+  const openChat = (ask?: string) => {
+    hasOpened.current = true;
+    dismissTeaser();
+    setOpen(true);
+    if (ask) window.setTimeout(() => send(ask), 60);
+  };
+  // Stays on screen while the chat is open (from sm up) and becomes its close control, the way the
+  // best chat products behave: the panel rises out of the button and folds back into it.
+  const launcher = (
+    <>
+      {teaser && !open && (
+        <div
+          role="status"
+          className="fx-chat-teaser fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+5.25rem)] right-[max(1.25rem,env(safe-area-inset-right))] z-50 w-[min(18rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-border bg-card p-4 pr-10 text-sm text-card-foreground shadow-[0_18px_44px_-16px_oklch(0.2_0.02_260/0.4)]"
         >
-          {/* Label: what it is and whether anyone is in. Hidden on phones, where the mark alone is the button. */}
-          <span className="hidden flex-col justify-center bg-primary px-4 text-left text-primary-foreground sm:flex">
-            <span className="flex items-center gap-1.5 font-display text-sm font-bold uppercase tracking-[0.14em]">
-              Ask {company.shortName}
-              <ArrowRight className={`size-3.5 transition-transform duration-300 ${ease} group-hover:translate-x-1`} aria-hidden />
+          <div className="mb-2 flex items-center gap-2">
+            <span className="grid size-7 place-items-center rounded-full bg-secondary">
+              {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
+              <img src={company.logo} alt="" className="size-4" />
             </span>
-            <span className="text-xs text-primary-foreground/85">{connected ? (team ? "Offices open, ask anything" : "Answers 24/7") : "You're offline"}</span>
+            <span className="text-xs font-semibold text-foreground">{company.shortName} Assistant</span>
+            {live && <span className="text-xs text-muted-foreground">· online</span>}
+          </div>
+          <button type="button" onClick={() => openChat(teaser.ask)} className={`block text-left leading-snug ${focus}`}>
+            {teaser.text}
+            <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary">
+              Ask now <ArrowRight className="size-3.5" aria-hidden />
+            </span>
+          </button>
+          <button type="button" onClick={dismissTeaser} aria-label="Dismiss" className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${focus}`}>
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+      <button
+        ref={launcherRef}
+        onClick={() => (open ? closePanel() : openChat())}
+        data-returning={hasOpened.current || undefined}
+        data-live={live || undefined}
+        data-open={open || undefined}
+        aria-expanded={open}
+        aria-label={open ? "Close chat" : `Open chat assistant. ${statusLabel}`}
+        className={`fx-chat-launcher fx-chat-round group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 size-[3.75rem] rounded-full text-white ${open ? "max-sm:hidden" : ""} ${focus}`}
+      >
+        {/* Slide-out label on hover, desktop only (the Drift/HubSpot pattern) */}
+        {!open && !teaser && (
+          <span className="fx-chat-hint pointer-events-none absolute right-[calc(100%+0.75rem)] top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-full bg-secondary px-3.5 py-2 text-sm font-semibold text-secondary-foreground shadow-lg sm:block">
+            Chat with us
           </span>
-          {/* The mark: the brand flame on a charcoal plate cut as a speech bubble (tail via CSS). */}
-          <span className="fx-chat-plate relative grid size-14 place-items-center border-t-2 border-primary bg-secondary [@media(max-height:26rem)]:size-12">
-            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
-            <img src={company.logo} alt="" className="fx-chat-flame size-9" />
-            <span className={`fx-chat-led absolute right-1.5 top-1.5 size-2.5 rounded-full ${team && connected ? "bg-success-signal" : "border border-secondary-foreground/70"}`} aria-hidden />
+        )}
+        <span className="fx-chat-face absolute inset-0 grid place-items-center rounded-full">
+          {/* Closed: a solid white bubble with three red "typing" dots. Open: a chevron to fold it away. */}
+          <span className="fx-chat-glyph-chat relative grid place-items-center">
+            <MessageCircle className="size-[1.85rem]" fill="currentColor" strokeWidth={1.5} aria-hidden />
+            <span className="absolute inset-0 flex items-center justify-center gap-[3px] pb-[1px]" aria-hidden>
+              {[0, 1, 2].map((i) => <span key={i} className="fx-chat-typing-dot size-[4px] rounded-full bg-primary" style={{ "--d": `${i * 120}ms` } as React.CSSProperties} />)}
+            </span>
           </span>
-        </button>
-      </>
-    );
-  }
+          <ChevronDown className="fx-chat-glyph-close absolute size-7" strokeWidth={2.25} aria-hidden />
+        </span>
+        {teaser && !open && <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-secondary text-[11px] font-bold leading-none text-secondary-foreground ring-2 ring-white" aria-hidden>1</span>}
+        {/* Only shown when someone is in: a grey "away" dot reads as a fault, not a status */}
+        {live && <span className="fx-chat-led absolute bottom-0.5 right-0.5 size-3.5 rounded-full bg-success-signal ring-2 ring-white" aria-hidden />}
+      </button>
+    </>
+  );
+
+  if (!open) return launcher;
 
   return (
+    <>
     <div
       ref={panelRef}
       role="dialog"
@@ -419,7 +438,7 @@ export function ChatWidget() {
       // Height follows the viewport so tall screens get a longer transcript and short ones never
       // overflow; width stays within a readable measure. Entrance: .fx-chat-panel (3D unfold from the
       // launcher corner, app/fx-3d.css); a plain fade under reduced motion.
-      className={`fx-chat-panel fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-card text-card-foreground caret-primary selection:bg-primary/15 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(42rem,calc(100dvh-2.5rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-sm sm:border sm:border-border sm:shadow-[0_24px_48px_-20px_oklch(0.2_0.02_260/0.35)] xl:w-[27rem]`}
+      className={`fx-chat-panel fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-card text-card-foreground caret-primary selection:bg-primary/15 sm:inset-auto sm:bottom-[6.25rem] sm:right-5 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[min(25rem,calc(100vw-2.5rem))] sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_48px_-20px_oklch(0.2_0.02_260/0.35)] xl:w-[27rem]`}
     >
       {/* Charcoal cover strip, like the site's utility bar */}
       <div className={`bg-secondary px-4 pb-3 pt-[max(0.875rem,env(safe-area-inset-top))] text-secondary-foreground [@media(max-height:26rem)]:pb-2 [@media(max-height:26rem)]:pt-2`}>
@@ -666,5 +685,7 @@ export function ChatWidget() {
         </button>
       </form>
     </div>
+      {launcher}
+    </>
   );
 }
