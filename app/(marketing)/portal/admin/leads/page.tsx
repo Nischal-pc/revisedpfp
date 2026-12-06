@@ -119,6 +119,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             </label>
             <button className="bg-secondary px-3 py-1.5 text-sm font-semibold text-secondary-foreground">Filter</button>
           </form>
+          {ctx.role === "admin" && (
+            <p className="mt-2 text-right text-xs">
+              <a
+                href={`/api/admin/leads/export?${new URLSearchParams({ status, ...(sp.kind ? { kind: sp.kind } : {}), ...(sp.q ? { q: sp.q } : {}), ...(assigned ? { assigned } : {}) }).toString()}`}
+                className="font-semibold underline underline-offset-2"
+              >
+                Download these leads as CSV
+              </a>
+            </p>
+          )}
 
           {rows.length === 0 ? (
             <p className="mt-10 text-center text-sm text-muted-foreground">No leads match. New requests from the website appear here automatically.</p>
