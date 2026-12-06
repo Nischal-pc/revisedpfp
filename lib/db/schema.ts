@@ -46,6 +46,77 @@ export const posts = sqliteTable("posts", {
     .notNull(),
 });
 
+// Inspection reminders customers ask for in the chat. One row per dated inspection item.
+// No AI is involved: a daily cron (app/api/cron/reminders) emails rows whose remind_at has passed.
+export const reminders = sqliteTable("reminders", {
+  id: text("id").primaryKey().notNull(),
+  email: text("email").notNull(),
+  serviceSlug: text("service_slug").notNull(),
+  interval: text("interval").notNull(),
+  detail: text("detail").notNull(),
+  dueDate: text("due_date").notNull(), // YYYY-MM-DD
+  remindAt: integer("remind_at", { mode: "timestamp" }).notNull(),
+  city: text("city"),
+  token: text("token").notNull(), // unsubscribe token, shared by all rows from one sign-up
+  sentAt: integer("sent_at", { mode: "timestamp" }),
+  unsubscribedAt: integer("unsubscribed_at", { mode: "timestamp" }),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+// Website chat log for the coordinators' Leads dashboard. One session per browser visit
+// (id generated in the visitor's browser, kept in sessionStorage).
+export const chatSessions = sqliteTable("chat_sessions", {
+  id: text("id").primaryKey().notNull(),
+  startedAt: integer("started_at", { mode: "timestamp" }).notNull(),
+  lastAt: integer("last_at", { mode: "timestamp" }).notNull(),
+  firstPage: text("first_page"),
+  lastPage: text("last_page"),
+  turns: integer("turns").notNull().default(0),
+  labels: text("labels", { mode: "json" }).notNull().$type<string[]>().default([]),
+  hasLead: integer("has_lead", { mode: "boolean" }).notNull().default(false),
+  summary: text("summary"),
+  summaryAt: integer("summary_at", { mode: "timestamp" }),
+});
+
+export const chatMessages = sqliteTable("chat_messages", {
+  id: text("id").primaryKey().notNull(),
+  sessionId: text("session_id").notNull(),
+  role: text("role", { enum: ["user", "assistant", "event"] }).notNull(),
+  text: text("text").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+});
+
+// Everything a customer submitted: chat request forms, repair quotes, reminder sign-ups and the
+// contact page. Coordinators work these from /portal/admin/leads.
+export const LEAD_KINDS = ["service", "repair", "reminder", "contact-form"] as const;
+export const LEAD_STATUSES = ["new", "contacted", "booked", "closed"] as const;
+export const leads = sqliteTable("leads", {
+  id: text("id").primaryKey().notNull(),
+  sessionId: text("session_id"),
+  kind: text("kind", { enum: LEAD_KINDS }).notNull(),
+  status: text("status", { enum: LEAD_STATUSES }).notNull().default("new"),
+  urgent: integer("urgent", { mode: "boolean" }).notNull().default(false),
+  name: text("name"),
+  email: text("email"),
+  phone: text("phone"),
+  company: text("company"),
+  city: text("city"),
+  member: text("member"),
+  buildingType: text("building_type"),
+  systems: text("systems", { mode: "json" }).notNull().$type<string[]>().default([]),
+  details: text("details"),
+  deficiencies: text("deficiencies"),
+  notes: text("notes"), // coordinator notes
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
+
+export type Lead = typeof leads.$inferSelect;
+export type ChatSession = typeof chatSessions.$inferSelect;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+
 export const insertJobSchema = createInsertSchema(jobs);
 // What the admin API accepts: the server sets id and timestamps.
 const nonEmpty = (s: z.ZodString) => s.trim().min(1);

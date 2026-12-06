@@ -4,20 +4,21 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDown, ArrowRight, Check, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
 import { company } from "@/lib/site-data";
 import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
+import { chatSessionId, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
 import { officeStatus } from "@/lib/office-hours";
 
 const STARTERS = [
   "What services do you offer?",
   "Who serves my city?",
   "Are our inspections due?",
-  "I need a quote",
+  "Help with an inspection report",
 ];
 
 // Offered after an answer: the next step a building manager actually takes.
-const FOLLOW_UPS = ["Book an inspection", "Is my system due?", "What does it cost?"];
+const FOLLOW_UPS = ["Book an inspection", "Is my system due?", "Get a quote"];
 
 // Only markdown links [label](url); no lookbehind so older iOS Safari can parse it.
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
@@ -192,7 +193,7 @@ export function ChatWidget() {
     // known slugs, so nothing typed into the URL reaches the prompt.
     sendMessage(
       { text: text || "What is this, and what service does it need?", files },
-      { body: { page: pathname } },
+      { body: { page: pathname, sessionId: chatSessionId() } },
     );
     setInput("");
     clearPhoto();
@@ -352,7 +353,8 @@ export function ChatWidget() {
           ) : (
             <div key={m.id} className={`${mi < restoredCount.current ? "" : "fx-chat-msg-bot"} mr-4 border-l border-accent pl-3 text-foreground`}>
               <div className="whitespace-pre-wrap break-words">
-                {m.parts.map((p, i) => {
+                {/* Text first, then any cards, so "the card below" reads true. */}
+                {m.parts.map((p, i) => [p, i] as const).sort(([a], [b]) => Number(a.type !== "text") - Number(b.type !== "text")).map(([p, i]) => {
                   if (p.type === "text")
                     return (
                       <span key={i}>
@@ -363,15 +365,22 @@ export function ChatWidget() {
                         )}
                       </span>
                     );
-                  if (p.type === "tool-submitServiceRequest") {
-                    if (p.state === "output-available" && (p.output as { ok?: boolean })?.ok)
-                      return (
-                        <span key={i} className={`${meta} mb-2 flex w-fit items-center gap-1.5 border border-success px-2 py-1 text-success`}>
-                          <Check className="size-3.5" strokeWidth={2.5} aria-hidden /> Request sent to our team
-                        </span>
-                      );
-                    if (p.state === "input-available") return <span key={i} className="mb-1 block text-muted-foreground">Sending request…</span>;
+                  // Cards: contact details typed into these go to our own API, never to the AI model.
+                  // toolCallId keys each card's "already sent" memory across page changes.
+                  if (p.type === "tool-showRequestForm" && p.state === "output-available")
+                    return <RequestCard key={i} cardId={p.toolCallId} prefill={p.input as RequestPrefill} />;
+                  if (p.type === "tool-checkInspectionDue" && p.state === "output-available") {
+                    const out = p.output as { service?: string; items?: { nextDue?: string }[] };
+                    const inp = p.input as { serviceSlug: string; lastInspected: string };
+                    if (out?.items?.some((x) => x.nextDue))
+                      return <ReminderCard key={i} cardId={p.toolCallId} serviceSlug={inp.serviceSlug} lastInspected={inp.lastInspected} serviceName={out.service} />;
                   }
+                  if (p.type === "tool-sortDeficiencies" && p.state === "output-available") {
+                    const out = p.output as { items: Deficiency[]; deadline?: string };
+                    return <DeficiencyCard key={i} cardId={p.toolCallId} items={out.items} deadline={out.deadline} />;
+                  }
+                  if ((p.type === "tool-sortDeficiencies" || p.type === "tool-checkInspectionDue") && p.state === "input-available")
+                    return <span key={i} className="mb-1 block text-muted-foreground">Working it out…</span>;
                   return null;
                 })}
               </div>
