@@ -1,6 +1,28 @@
 import { db } from "./index";
+import { members } from "@/lib/site-data";
 
 let isInitialized = false;
+
+/**
+ * Adds a column to a table that may already exist in production. CREATE TABLE IF NOT EXISTS never
+ * changes a table that is already there, and SQLite has no ADD COLUMN IF NOT EXISTS, so check first.
+ *
+ * Additive only: the column is nullable or has a default, so existing rows are untouched and the old
+ * code keeps working while a new deploy rolls out. Two serverless instances can race here; the loser
+ * gets "duplicate column name", which is exactly the state we wanted, so that error is not a failure.
+ */
+async function addColumnIfMissing(table: string, column: string, ddl: string) {
+  const has = async () => {
+    const info = await db.$client.execute(`PRAGMA table_info(${table})`);
+    return info.rows.some((r) => String((r as unknown as Record<string, unknown>).name) === column);
+  };
+  if (await has()) return;
+  try {
+    await db.$client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  } catch (err) {
+    if (!(await has())) throw err;
+  }
+}
 
 export async function ensureDatabaseReady() {
   if (isInitialized) return;
@@ -158,6 +180,43 @@ export async function ensureDatabaseReady() {
       );
     `);
     await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_status ON leads (status, created_at);`);
+
+    // Lead routing: which member company a lead belongs to (by slug, so a renamed company does not
+    // orphan its leads), who is working it, and when someone first reached the customer.
+    await addColumnIfMissing("leads", "member_slug", "TEXT");
+    await addColumnIfMissing("leads", "assigned_to", "TEXT");
+    await addColumnIfMissing("leads", "assigned_at", "INTEGER");
+    await addColumnIfMissing("leads", "first_contacted_at", "INTEGER");
+    await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_member ON leads (member_slug, status, created_at);`);
+    await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_assigned ON leads (assigned_to, status);`);
+
+    // Per-account extras, in our own table rather than extra columns on better-auth's `user` table,
+    // which that library owns. No row means "head office": sees every member's leads.
+    await db.$client.execute(`
+      CREATE TABLE IF NOT EXISTS staff_profiles (
+        user_id TEXT PRIMARY KEY NOT NULL,
+        member_slug TEXT,
+        on_call INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+    `);
+
+    // Leads saved before routing existed carry the member's NAME but no slug, which would leave them
+    // invisible to a coordinator scoped to that member. Fill them in. Touches only rows still
+    // missing a slug, so after the first run this is one cheap query that matches nothing.
+    const named = await db.$client.execute(
+      `SELECT DISTINCT member FROM leads WHERE member_slug IS NULL AND member IS NOT NULL`,
+    );
+    for (const row of named.rows) {
+      const name = String((row as unknown as Record<string, unknown>).member);
+      const slug = members.find((m) => m.name === name)?.slug;
+      if (slug) {
+        await db.$client.execute({
+          sql: `UPDATE leads SET member_slug = ? WHERE member = ? AND member_slug IS NULL`,
+          args: [slug, name],
+        });
+      }
+    }
 
     // Admins are created only via `npm run create-admin` (ADMIN_EMAIL / ADMIN_PASSWORD).
 

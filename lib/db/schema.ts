@@ -104,6 +104,10 @@ export const leads = sqliteTable("leads", {
   company: text("company"),
   city: text("city"),
   member: text("member"),
+  memberSlug: text("member_slug"), // routing key; `member` is the display name
+  assignedTo: text("assigned_to"), // user id of the coordinator working this lead
+  assignedAt: integer("assigned_at", { mode: "timestamp" }),
+  firstContactedAt: integer("first_contacted_at", { mode: "timestamp" }), // when someone first reached the customer
   buildingType: text("building_type"),
   systems: text("systems", { mode: "json" }).notNull().$type<string[]>().default([]),
   details: text("details"),
@@ -112,6 +116,17 @@ export const leads = sqliteTable("leads", {
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 });
+
+// Extras for a staff login. No row means head office: every member's leads are visible. A row with
+// a member_slug confines that person to that member company's leads. Kept out of better-auth's own
+// `user` table on purpose, so that library's schema is never touched.
+export const staffProfiles = sqliteTable("staff_profiles", {
+  userId: text("user_id").primaryKey().notNull(),
+  memberSlug: text("member_slug"),
+  onCall: integer("on_call", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+});
+export type StaffProfile = typeof staffProfiles.$inferSelect;
 
 export type Lead = typeof leads.$inferSelect;
 export type ChatSession = typeof chatSessions.$inferSelect;

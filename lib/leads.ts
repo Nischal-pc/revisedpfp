@@ -6,7 +6,8 @@ import { google } from "@ai-sdk/google";
 import { db } from "@/lib/db";
 import { ensureDatabaseReady } from "@/lib/db/init";
 import { chatMessages, chatSessions, leads, LEAD_KINDS, LEAD_STATUSES, type Lead } from "@/lib/db/schema";
-import { servingMember } from "@/lib/contact";
+import { servingMember, servingMemberSlug } from "@/lib/contact";
+import type { LeadScope } from "@/lib/staff";
 import { siteUrl } from "@/lib/email";
 
 /*
@@ -100,6 +101,7 @@ export async function createLead(l: {
       company: l.company || null,
       city: l.city || null,
       member: servingMember(l.city) ?? null,
+      memberSlug: servingMemberSlug(l.city) ?? null,
       buildingType: l.buildingType || null,
       systems: l.systems ?? [],
       details: l.details || null,
@@ -117,9 +119,10 @@ export async function createLead(l: {
 
 export const leadUrl = (id: string) => `${siteUrl()}/portal/admin/leads/${id}`;
 
-export async function listLeads(f: { status?: string; kind?: string; q?: string; limit?: number }) {
+export async function listLeads(f: { status?: string; kind?: string; q?: string; limit?: number }, scope?: LeadScope) {
   await ensureDatabaseReady();
   const where: SQL[] = [];
+  if (scope?.memberSlug) where.push(eq(leads.memberSlug, scope.memberSlug));
   if (f.status && (LEAD_STATUSES as readonly string[]).includes(f.status)) where.push(eq(leads.status, f.status as LeadStatus));
   if (f.status === "open") where.push(inArray(leads.status, ["new", "contacted"]));
   if (f.kind && (LEAD_KINDS as readonly string[]).includes(f.kind)) where.push(eq(leads.kind, f.kind as LeadKind));
@@ -137,11 +140,12 @@ export async function listLeads(f: { status?: string; kind?: string; q?: string;
     .limit(f.limit ?? 200);
 }
 
-export async function leadCounts() {
+export async function leadCounts(scope?: LeadScope) {
   await ensureDatabaseReady();
   const rows = await db
     .select({ status: leads.status, urgent: leads.urgent, n: sql<number>`count(*)` })
     .from(leads)
+    .where(scope?.memberSlug ? eq(leads.memberSlug, scope.memberSlug) : undefined)
     .groupBy(leads.status, leads.urgent);
   const c = { new: 0, contacted: 0, booked: 0, closed: 0, urgentOpen: 0 };
   for (const r of rows) {
@@ -151,39 +155,49 @@ export async function leadCounts() {
   return c;
 }
 
-export async function getLead(id: string) {
+/** null when the lead does not exist OR is outside the caller's scope: the two look identical on purpose. */
+export async function getLead(id: string, scope?: LeadScope) {
   await ensureDatabaseReady();
   const [lead] = await db.select().from(leads).where(eq(leads.id, id)).limit(1);
-  return lead ?? null;
+  if (!lead) return null;
+  if (scope?.memberSlug && lead.memberSlug !== scope.memberSlug) return null;
+  return lead;
 }
 
-export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean }) {
+export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean }, scope?: LeadScope) {
   await ensureDatabaseReady();
+  if (!(await getLead(id, scope))) return null; // out of scope reads as "not found", never as an edit
   const set: Partial<Lead> = { updatedAt: new Date() };
   if (patch.status && (LEAD_STATUSES as readonly string[]).includes(patch.status)) set.status = patch.status;
   if (typeof patch.notes === "string") set.notes = patch.notes.slice(0, 5000);
   if (typeof patch.urgent === "boolean") set.urgent = patch.urgent;
   await db.update(leads).set(set).where(eq(leads.id, id));
-  return getLead(id);
+  return getLead(id, scope);
 }
 
-export async function listChats(f: { onlyWithoutLead?: boolean; limit?: number }) {
+export async function listChats(f: { onlyWithoutLead?: boolean; limit?: number }, scope?: LeadScope) {
   await ensureDatabaseReady();
+  // Anonymous chats have no member, so a scoped coordinator gets only chats tied to their own leads.
+  const own = scope?.memberSlug
+    ? inArray(chatSessions.id, db.select({ id: leads.sessionId }).from(leads).where(eq(leads.memberSlug, scope.memberSlug)))
+    : undefined;
   return db
     .select()
     .from(chatSessions)
-    .where(f.onlyWithoutLead ? eq(chatSessions.hasLead, false) : undefined)
+    .where(and(f.onlyWithoutLead ? eq(chatSessions.hasLead, false) : undefined, own))
     .orderBy(desc(chatSessions.lastAt))
     .limit(f.limit ?? 100);
 }
 
-export async function getChat(id: string) {
+export async function getChat(id: string, scope?: LeadScope) {
   await ensureDatabaseReady();
   const [session] = await db.select().from(chatSessions).where(eq(chatSessions.id, id)).limit(1);
   if (!session) return null;
-  const messages = await db.select().from(chatMessages).where(eq(chatMessages.sessionId, id)).orderBy(chatMessages.createdAt);
   const sessionLeads = await db.select().from(leads).where(eq(leads.sessionId, id)).orderBy(desc(leads.createdAt));
-  return { session, messages, leads: sessionLeads };
+  // A scoped coordinator may open a transcript only through one of their own leads.
+  if (scope?.memberSlug && !sessionLeads.some((l) => l.memberSlug === scope.memberSlug)) return null;
+  const messages = await db.select().from(chatMessages).where(eq(chatMessages.sessionId, id)).orderBy(chatMessages.createdAt);
+  return { session, messages, leads: scope?.memberSlug ? sessionLeads.filter((l) => l.memberSlug === scope.memberSlug) : sessionLeads };
 }
 
 /** Masks emails and phone numbers before any text goes to the AI model. */
@@ -197,9 +211,9 @@ export function redact(s: string) {
  * One AI call, only when a coordinator presses "Summarize": a few lines on what the customer needs.
  * Uses the same free Gemini key as the website chat.
  */
-export async function summarizeSession(id: string): Promise<{ summary?: string; error?: string }> {
+export async function summarizeSession(id: string, scope?: LeadScope): Promise<{ summary?: string; error?: string }> {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return { error: "Gemini key not set" };
-  const data = await getChat(id);
+  const data = await getChat(id, scope);
   if (!data) return { error: "Chat not found" };
   const transcript = data.messages
     .map((m) => `${m.role === "user" ? "Customer" : m.role === "assistant" ? "Assistant" : "Event"}: ${redact(m.text)}`)

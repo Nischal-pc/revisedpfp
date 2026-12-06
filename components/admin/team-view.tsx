@@ -15,7 +15,9 @@ const ROLE_LABEL: Record<string, string> = {
   user: "No access",
 };
 
-export function TeamView({ staff, currentUserId }: { staff: StaffMember[]; currentUserId: string }) {
+type MemberOption = { slug: string; name: string };
+
+export function TeamView({ staff, currentUserId, memberOptions }: { staff: StaffMember[]; currentUserId: string; memberOptions: MemberOption[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,8 @@ export function TeamView({ staff, currentUserId }: { staff: StaffMember[]; curre
         email,
         password,
         role: form.get("role"),
+        memberSlug: form.get("memberSlug") || null,
+        onCall: form.get("onCall") === "on",
       }),
     });
     if (ok) {
@@ -63,7 +67,7 @@ export function TeamView({ staff, currentUserId }: { staff: StaffMember[]; curre
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Team</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Coordinators can open the leads inbox and nothing else. Admins can do everything, including this page.
+            Admins can do everything, including this page. A coordinator works the leads inbox: attach them to a member company and they see only that company's leads, or leave them on "All members" for head office.
           </p>
         </div>
         <button
@@ -110,6 +114,20 @@ export function TeamView({ staff, currentUserId }: { staff: StaffMember[]; curre
               <option value="admin">Admin — full access</option>
             </select>
           </label>
+          <label className="block">
+            <span className={label}>Member company</span>
+            <select name="memberSlug" defaultValue="" className={`mt-1 ${input}`}>
+              <option value="">All members (head office)</option>
+              {memberOptions.map((m) => (
+                <option key={m.slug} value={m.slug}>{m.name}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-muted-foreground">Coordinators only; admins always see everything.</span>
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-foreground">
+            <input type="checkbox" name="onCall" className="size-4 accent-primary" />
+            On call for urgent leads
+          </label>
           <div className="sm:col-span-2">
             <button
               type="submit"
@@ -134,7 +152,33 @@ export function TeamView({ staff, currentUserId }: { staff: StaffMember[]; curre
               </p>
               <p className="truncate text-sm text-muted-foreground">{m.email}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {m.role === "coordinator" && (
+                <>
+                  <select
+                    value={m.memberSlug ?? ""}
+                    disabled={busy}
+                    onChange={(e) => call(`/api/admin/team/${m.id}`, { method: "PATCH", body: JSON.stringify({ memberSlug: e.target.value || null }) })}
+                    className="min-h-11 max-w-[14rem] rounded-sm border border-border bg-background px-2 text-sm disabled:opacity-60"
+                    aria-label={`Member company for ${m.name}`}
+                  >
+                    <option value="">All members</option>
+                    {memberOptions.map((o) => (
+                      <option key={o.slug} value={o.slug}>{o.name}</option>
+                    ))}
+                  </select>
+                  <label className="flex min-h-11 items-center gap-1.5 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={m.onCall}
+                      disabled={busy}
+                      onChange={(e) => call(`/api/admin/team/${m.id}`, { method: "PATCH", body: JSON.stringify({ onCall: e.target.checked }) })}
+                      className="size-4 accent-primary"
+                    />
+                    On call
+                  </label>
+                </>
+              )}
               <select
                 value={m.role}
                 disabled={busy || m.id === currentUserId}
