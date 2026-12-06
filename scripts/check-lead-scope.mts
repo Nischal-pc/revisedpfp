@@ -262,6 +262,15 @@ try {
     ok("an unknown lost reason is ignored", (await getLead(sl!))?.lostReason === "price");
     await updateLead(sl!, { lostReason: null });
     ok("lost reason can be cleared", (await getLead(sl!))?.lostReason === null);
+
+    console.log("chat feedback:");
+    const { recordChatFeedback, recordChatTurn } = await import("../lib/leads");
+    ok("feedback for a chat that does not exist is refused", (await recordChatFeedback("sess-nope-000000000001", true)) === false);
+    await recordChatTurn({ sessionId: "sess-feedback-00000001", userText: "hi", assistantText: "hello", events: [], labels: [] });
+    ok("feedback for a real chat is stored", (await recordChatFeedback("sess-feedback-00000001", false)) === true);
+    const fb = (await raw.execute({ sql: "SELECT labels FROM chat_sessions WHERE id = ?", args: ["sess-feedback-00000001"] })).rows[0] as any;
+    const ev = (await raw.execute({ sql: "SELECT text FROM chat_messages WHERE session_id = ? AND role = 'event'", args: ["sess-feedback-00000001"] })).rows.map((r: any) => r.text);
+    ok("it labels the chat and logs the event", String(fb.labels).includes("rated-unhelpful") && ev.includes("Rated an answer not helpful"));
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

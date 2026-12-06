@@ -73,6 +73,29 @@ export async function recordChatTurn(t: {
   }
 }
 
+export const FEEDBACK_HELPFUL = "Rated an answer helpful";
+export const FEEDBACK_UNHELPFUL = "Rated an answer not helpful";
+export const UNANSWERED_PREFIX = "Couldn't answer: ";
+
+/**
+ * A visitor's thumbs up or down on an answer. Only for a chat that already exists, so this endpoint
+ * cannot be used to create rows. Returns false when there is no such chat.
+ */
+export async function recordChatFeedback(sessionId: string, helpful: boolean): Promise<boolean> {
+  try {
+    await ensureDatabaseReady();
+    const [existing] = await db.select().from(chatSessions).where(eq(chatSessions.id, sessionId)).limit(1);
+    if (!existing) return false;
+    const label = helpful ? "rated-helpful" : "rated-unhelpful";
+    await db.update(chatSessions).set({ labels: [...new Set([...(existing.labels ?? []), label])] }).where(eq(chatSessions.id, sessionId));
+    await db.insert(chatMessages).values({ id: randomUUID(), sessionId, role: "event", text: helpful ? FEEDBACK_HELPFUL : FEEDBACK_UNHELPFUL, createdAt: new Date() });
+    return true;
+  } catch (err) {
+    console.error("Could not record chat feedback", err);
+    return false;
+  }
+}
+
 /** Saves a lead. Returns its id (for the dashboard link in the office email), or null on failure. */
 export async function createLead(l: {
   kind: LeadKind;

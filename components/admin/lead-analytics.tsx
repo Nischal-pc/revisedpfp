@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatWait } from "@/lib/sla";
-import type { Metrics } from "@/lib/metrics";
+import type { ChatQuality, Metrics as BaseMetrics } from "@/lib/metrics";
+// The API adds chat quality on top of the lead metrics.
+type Metrics = BaseMetrics & { chat?: ChatQuality };
 import type { Progress, Targets } from "@/lib/targets";
 
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em] text-muted-foreground";
@@ -418,6 +420,28 @@ export function LeadAnalytics() {
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Building types</p><Bars rows={m.demand.buildings} empty="No data yet." /></div>
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Pages that start chats</p><Bars rows={m.demand.pages} empty="No data yet." /></div>
           </div>
+          {m.chat && (
+            <div className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+              <div className="border border-border bg-background p-4">
+                <p className={`${meta} mb-3`}>Chat assistant quality</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className={`font-display text-3xl font-bold tabular-nums ${m.chat.helpfulPct !== null && m.chat.helpfulPct < 70 ? "text-primary" : "text-foreground"}`}>{m.chat.helpfulPct === null ? "n/a" : `${m.chat.helpfulPct}%`}</p>
+                    <p className="text-xs text-muted-foreground">answers rated helpful{m.chat.rated ? ` (${m.chat.rated} rating${m.chat.rated === 1 ? "" : "s"})` : ""}</p>
+                  </div>
+                  <div>
+                    <p className={`font-display text-3xl font-bold tabular-nums ${m.chat.unansweredChats ? "text-primary" : "text-foreground"}`}>{m.chat.unansweredChats}</p>
+                    <p className="text-xs text-muted-foreground">chats with a question it couldn&apos;t answer</p>
+                  </div>
+                </div>
+                <p className="mt-4 text-xs text-muted-foreground">Visitors rate answers with a thumbs up or down. The assistant only answers from your site, so every gap on the right is something to add to a service page or FAQ.</p>
+              </div>
+              <div className="border border-border bg-background p-4">
+                <p className={`${meta} mb-3`}>Questions the chat couldn&apos;t answer</p>
+                <Bars rows={m.chat.unanswered.map((u) => ({ label: u.label, n: u.n }))} empty="None in this period. The assistant answered everything from your site." />
+              </div>
+            </div>
+          )}
           <div className="border border-border bg-background p-4">
             <p className={`${meta} mb-3`}>Member company scorecard</p>
             <div className="overflow-x-auto">
