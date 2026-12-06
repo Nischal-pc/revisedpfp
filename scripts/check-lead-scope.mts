@@ -214,6 +214,21 @@ try {
     await raw.execute({ sql: `UPDATE leads SET created_at = created_at - 3600 WHERE id = ?`, args: [o1!] });
     const closedOrder = (await listLeads({ status: "closed" }, all)).map((l) => l.name).join();
     ok("closed leads: newest first", closedOrder === "Newer,Older", closedOrder);
+
+    console.log("customer history:");
+    await raw.execute(`DELETE FROM leads`);
+    const { customerHistory } = await import("../lib/leads");
+    const h1 = await createLead({ kind: "service", name: "Jo", phone: "(306) 555-0101", email: "Jo@Example.com", city: "Winnipeg" });
+    const h2 = await createLead({ kind: "repair", name: "Jo S", phone: "306-555-0101", city: "Winnipeg" });
+    const h3 = await createLead({ kind: "reminder", name: "Jo", email: "jo@example.com", city: "Winnipeg" });
+    const h4 = await createLead({ kind: "service", name: "Other", phone: "306-555-0199", email: "other@example.com", city: "Winnipeg" });
+    const h5 = await createLead({ kind: "service", name: "Jo in Calgary", phone: "306-555-0101", city: "Calgary" });
+    const hist = (await customerHistory((await getLead(h1!))!, all)).map((l) => l.id).sort();
+    ok("matches by phone digits and by email, ignoring case and formatting", hist.includes(h2!) && hist.includes(h3!));
+    ok("never includes itself or other customers", !hist.includes(h1!) && !hist.includes(h4!));
+    const pfScoped = (await customerHistory((await getLead(h1!))!, { memberSlug: "pf-protection" })).map((l) => l.id);
+    ok("a scoped viewer never sees the customer's leads at another company", !pfScoped.includes(h5!));
+    ok("no email or phone means no history", (await customerHistory({ ...(await getLead(h4!))!, email: null, phone: null }, all)).length === 0);
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

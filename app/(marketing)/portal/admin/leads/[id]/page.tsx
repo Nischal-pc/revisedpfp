@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Mail, MessagesSquare, Phone } from "lucide-react";
-import { getChat, getLead } from "@/lib/leads";
+import { customerHistory, getChat, getLead } from "@/lib/leads";
 import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, Transcript, meta } from "@/components/admin/leads-view";
 import { AssignControl, LeadActions, LocalTime, ReplyMenu, SlaBadge, SummaryButton } from "@/components/admin/leads-ui";
@@ -31,7 +31,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const chat = lead.sessionId ? await getChat(lead.sessionId, scope) : null;
   // Only people who may work this lead are offered, so nobody can be handed a lead they cannot open.
   // Names only: a coordinator does not need the admins' email addresses.
-  const staff = await loadStaff();
+  const [staff, history] = await Promise.all([loadStaff(), customerHistory(lead, scope)]);
   const options = staff
     .filter((s) => canWorkLead(s, lead))
     .map((s) => ({ id: s.id, label: `${s.name}${s.role === "admin" ? " (admin)" : ""}` }));
@@ -84,6 +84,24 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               </div>
             )}
           </section>
+
+          {history.length > 0 && (
+            <section className="border border-border bg-background p-4" aria-labelledby="history-h">
+              <h2 id="history-h" className="mb-1 font-display text-sm font-bold uppercase tracking-wider">Customer history</h2>
+              <p className="mb-3 text-xs text-muted-foreground">{history.length} other contact{history.length > 1 ? "s" : ""} from the same email or phone number.</p>
+              <ul className="divide-y divide-border border border-border">
+                {history.map((h) => (
+                  <li key={h.id}>
+                    <Link href={`/portal/admin/leads/${h.id}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm hover:bg-muted/60">
+                      <span className="font-semibold">{KIND_LABEL[h.kind]}</span>
+                      <span className="text-muted-foreground">{h.systems.slice(0, 2).join(", ") || h.city}</span>
+                      <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground"><LocalTime iso={h.createdAt.toISOString()} withDate /><StatusPill status={h.status} /></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="space-y-5 border border-border bg-background p-4">
             <AssignControl id={lead.id} current={lead.assignedTo} options={options} meId={ctx.id} />

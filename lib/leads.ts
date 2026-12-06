@@ -171,6 +171,32 @@ export async function getLead(id: string, scope?: LeadScope) {
   return lead;
 }
 
+/**
+ * The same customer's other contacts: leads (requests, repair quotes, reminders, contact form) that
+ * share this lead's email or phone number, newest first, within the viewer's scope. Phones match on
+ * digits (last 10), so "(306) 555-0101" and "306-555-0101" are one person.
+ */
+export async function customerHistory(lead: Lead, scope?: LeadScope) {
+  await ensureDatabaseReady();
+  const email = lead.email?.trim().toLowerCase() || null;
+  const digits = (lead.phone ?? "").replace(/\D/g, "").slice(-10);
+  const phone = digits.length >= 7 ? digits : null;
+  if (!email && !phone) return [];
+  const clauses: SQL[] = [];
+  if (email) clauses.push(sql`lower(${leads.email}) = ${email}`);
+  if (phone) clauses.push(like(leads.phone, `%${phone.slice(-4)}%`)); // coarse in SQL, exact below
+  const rows = await db
+    .select()
+    .from(leads)
+    .where(and(or(...clauses), scope?.memberSlug ? eq(leads.memberSlug, scope.memberSlug) : undefined))
+    .orderBy(desc(leads.createdAt));
+  return rows.filter(
+    (r) =>
+      r.id !== lead.id &&
+      ((email && r.email?.trim().toLowerCase() === email) || (phone && (r.phone ?? "").replace(/\D/g, "").slice(-10) === phone)),
+  );
+}
+
 export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean }, scope?: LeadScope) {
   await ensureDatabaseReady();
   const current = await getLead(id, scope);
