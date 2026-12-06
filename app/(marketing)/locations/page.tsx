@@ -7,6 +7,7 @@ import { CtaBand } from "@/components/cta-band";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icon";
 import { company, cities, provinces, members, commitments, type Member } from "@/lib/site-data";
+import { provinceSlug } from "@/lib/provinces";
 
 export const metadata: Metadata = {
   title: `Locations & Members | ${company.name}`,
@@ -162,6 +163,9 @@ export default function LocationsPage() {
                   <div className="flex items-center gap-3">
                     <h2 className="font-display text-2xl font-bold text-foreground">{province.name}</h2>
                   </div>
+                  <Link href={`/provinces/${provinceSlug(province)}`} className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-wider text-primary hover:underline">
+                    All of {province.name} <ArrowRight className="size-3.5" aria-hidden />
+                  </Link>
                 </div>
 
                 <div className="fx-fan-seq mt-6 grid gap-4 lg:grid-cols-2">
