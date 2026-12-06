@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,6 @@ function SignInFallback() {
 }
 
 function SignInForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const rawCallback = searchParams.get("callbackUrl") || "";
   // Same-site paths only, to avoid open redirects
@@ -59,9 +58,12 @@ function SignInForm() {
         return;
       }
 
-      // Successful login -> Redirect to dashboard or callback
-      router.push(callbackUrl);
-      router.refresh();
+      // A full page load, not router.push + router.refresh. Those start two overlapping client
+      // navigations, and the server then redirects a coordinator on to the leads inbox, so the
+      // three raced and could leave the screen empty until a manual reload. A real load makes the
+      // browser send the new cookie and runs every layout from scratch. `loading` stays true so the
+      // button cannot be pressed twice while the page changes.
+      window.location.assign(callbackUrl);
     } catch (err) {
       setError(
         err instanceof Error

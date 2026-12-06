@@ -160,12 +160,10 @@ export function SummaryButton({ chatId, summary }: { chatId: string; summary: st
 
 /** Sign out of the portal and land on the sign-in page, the same way the dashboard does. */
 export function SignOutButton() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const go = () => {
-    router.push("/portal/admin/signin");
-    router.refresh();
-  };
+  // Full page load for the same reason as sign-in: the signed-in state has just changed, so every
+  // layout should start from scratch rather than race a client-side navigation.
+  const go = () => window.location.assign("/portal/admin/signin");
   return (
     <button
       type="button"
