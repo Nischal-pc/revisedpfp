@@ -1,0 +1,105 @@
+import "server-only";
+import { randomUUID } from "crypto";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/index";
+import { user, account } from "@/auth-schema";
+import type { StaffRole } from "@/lib/auth/server";
+
+/**
+ * Staff accounts for the portal.
+ *
+ * Self-signup is off (lib/auth/config.ts: disableSignUp), so an account can only be made here, by
+ * an admin. Coordinators get the leads inbox; admins also get everything else, including this page.
+ */
+export type StaffMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  createdAt: Date | null;
+};
+
+export const MIN_PASSWORD = 12;
+
+export async function listStaff(): Promise<StaffMember[]> {
+  const rows = await db
+    .select({ id: user.id, name: user.name, email: user.email, role: user.role, createdAt: user.createdAt })
+    .from(user);
+  // Admins first, then coordinators, then anyone else; oldest account first within a role.
+  const rank = (r: string) => (r === "admin" ? 0 : r === "coordinator" ? 1 : 2);
+  return rows.sort((a, b) => rank(a.role) - rank(b.role) || (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
+}
+
+export async function countAdmins(): Promise<number> {
+  const rows = await db.select({ id: user.id }).from(user).where(eq(user.role, "admin"));
+  return rows.length;
+}
+
+/** Create a staff account with an initial password the admin hands over in person. */
+export async function createStaff(input: {
+  name: string;
+  email: string;
+  password: string;
+  role: StaffRole;
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const name = input.name.trim().slice(0, 100);
+  const email = input.email.trim().toLowerCase().slice(0, 200);
+  if (!name) return { ok: false, error: "Please add a name." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "That email address is not valid." };
+  if (input.password.length < MIN_PASSWORD) {
+    return { ok: false, error: `Use at least ${MIN_PASSWORD} characters for the password.` };
+  }
+
+  const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+  if (existing.length) return { ok: false, error: "Someone already has that email address." };
+
+  // better-auth owns the password format, so hash with its own helper rather than rolling one here.
+  const { hashPassword } = await import("better-auth/crypto");
+  const hashed = await hashPassword(input.password);
+  const id = randomUUID();
+  const now = new Date();
+
+  await db.insert(user).values({
+    id,
+    name,
+    email,
+    role: input.role,
+    emailVerified: true, // created by an admin in person, so there is nothing to verify by email
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(account).values({
+    id: randomUUID(),
+    userId: id,
+    accountId: id,
+    providerId: "credential",
+    password: hashed,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { ok: true, id };
+}
+
+export async function setStaffRole(id: string, role: StaffRole | "user") {
+  if (role !== "admin") {
+    // Never let the last admin demote themselves: that locks everyone out of this page for good.
+    const target = await db.select({ role: user.role }).from(user).where(eq(user.id, id));
+    if (target[0]?.role === "admin" && (await countAdmins()) <= 1) {
+      return { ok: false as const, error: "This is the only admin. Promote someone else first." };
+    }
+  }
+  await db.update(user).set({ role, updatedAt: new Date() }).where(eq(user.id, id));
+  return { ok: true as const };
+}
+
+export async function removeStaff(id: string) {
+  const target = await db.select({ role: user.role }).from(user).where(eq(user.id, id));
+  if (!target.length) return { ok: false as const, error: "That account no longer exists." };
+  if (target[0].role === "admin" && (await countAdmins()) <= 1) {
+    return { ok: false as const, error: "This is the only admin. Promote someone else first." };
+  }
+  // Remove the credential rows too, or the email address stays unusable for a new account.
+  await db.delete(account).where(eq(account.userId, id));
+  await db.delete(user).where(eq(user.id, id));
+  return { ok: true as const };
+}
