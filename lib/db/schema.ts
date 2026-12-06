@@ -132,6 +132,12 @@ export const staffProfiles = sqliteTable("staff_profiles", {
 });
 export type StaffProfile = typeof staffProfiles.$inferSelect;
 
+// Small owner-editable settings (monthly targets). One JSON value per key.
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey().notNull(),
+  value: text("value").notNull(),
+});
+
 export type Lead = typeof leads.$inferSelect;
 export type ChatSession = typeof chatSessions.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;

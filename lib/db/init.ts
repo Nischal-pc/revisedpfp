@@ -205,6 +205,13 @@ export async function ensureDatabaseReady() {
       );
     `);
 
+    await db.$client.execute(`
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+      );
+    `);
+
     // Leads saved before routing existed carry the member's NAME but no slug, which would leave them
     // invisible to a coordinator scoped to that member. Fill them in. Touches only rows still
     // missing a slug, so after the first run this is one cheap query that matches nothing.

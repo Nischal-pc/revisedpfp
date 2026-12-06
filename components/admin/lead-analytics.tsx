@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatWait } from "@/lib/sla";
 import type { Metrics } from "@/lib/metrics";
+import type { Progress, Targets } from "@/lib/targets";
 
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em] text-muted-foreground";
 const RANGES = [7, 30, 90] as const;
@@ -126,6 +127,68 @@ function Bars({ rows, empty }: { rows: { label: string; n: number; extra?: strin
   );
 }
 
+type TargetData = { targets: Targets; elapsed: number; total: number; items: Progress[] };
+
+/** This month against the owner's goals. The tick on each bar is where the month says you should be by today. */
+function MonthlyTargets() {
+  const [d, setD] = useState<TargetData | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/targets", { credentials: "include" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setD(null));
+  }, []);
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setErr(null);
+    const res = await fetch("/api/admin/targets", { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requests: f.get("requests"), booked: f.get("booked"), slaPct: f.get("slaPct") }) }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok) return setErr(data?.error ?? "Couldn't save. Try again.");
+    setD(data);
+    setEditing(false);
+  }
+
+  if (!d) return null;
+  const tone = { ahead: "bg-success", "on-pace": "bg-foreground/70", behind: "bg-primary", "no-data": "bg-muted" } as const;
+  const word = { ahead: "target reached", "on-pace": "on pace", behind: "behind pace", "no-data": "no data yet" } as const;
+  const input = "mt-1 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm";
+  return (
+    <div className="border border-border bg-background p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className={meta}>This month against your targets <span className="normal-case tracking-normal">(day {d.elapsed} of {d.total})</span></p>
+        <button type="button" onClick={() => setEditing((v) => !v)} className="text-xs font-semibold underline underline-offset-2">{editing ? "Cancel" : "Set targets"}</button>
+      </div>
+      {editing ? (
+        <form onSubmit={save} className="grid gap-3 sm:grid-cols-4">
+          <label className="text-xs text-muted-foreground">Requests per month<input name="requests" inputMode="numeric" defaultValue={d.targets.requests} className={input} /></label>
+          <label className="text-xs text-muted-foreground">Booked per month<input name="booked" inputMode="numeric" defaultValue={d.targets.booked} className={input} /></label>
+          <label className="text-xs text-muted-foreground">Replied within 2h (%)<input name="slaPct" inputMode="numeric" defaultValue={d.targets.slaPct} className={input} /></label>
+          <div className="flex items-end"><button className="min-h-9 w-full bg-secondary px-3 text-sm font-semibold text-secondary-foreground">Save</button></div>
+          {err && <p className="text-xs text-primary sm:col-span-4">{err}</p>}
+        </form>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {d.items.map((p) => (
+            <li key={p.label}>
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span>{p.label}</span>
+                <span className="tabular-nums"><b>{p.actual === null ? "n/a" : `${p.actual}${p.unit}`}</b><span className="text-muted-foreground"> / {p.target}{p.unit}</span></span>
+              </div>
+              <div className="relative mt-1.5 h-2 bg-muted" role="progressbar" aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${p.label}: ${word[p.status]}`}>
+                <div className={`h-2 ${tone[p.status]}`} style={{ width: `${p.pct}%` }} />
+                <span aria-hidden className="absolute -top-0.5 h-3 w-px bg-foreground" style={{ left: `${p.pacePct}%` }} />
+              </div>
+              <p className={`mt-1 text-xs ${p.status === "behind" ? "font-semibold text-primary" : "text-muted-foreground"}`}>{word[p.status]}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function LeadAnalytics() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const [m, setM] = useState<Metrics | null>(null);
@@ -156,6 +219,7 @@ export function LeadAnalytics() {
       {!m && !failed && <div className="h-40 animate-pulse border border-border bg-background" aria-busy />}
       {m && (
         <div className="space-y-4">
+          <MonthlyTargets />
           <div>
             <p className={`${meta} mb-2`}>Needs attention now</p>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
