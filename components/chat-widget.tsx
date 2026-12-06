@@ -4,8 +4,8 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDown, ArrowRight, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, ThumbsDown, ThumbsUp, WifiOff, X } from "lucide-react";
-import { company } from "@/lib/site-data";
+import { ArrowDown, ArrowRight, ImagePlus, Phone, RotateCw, Send, Square, ThumbsDown, ThumbsUp, WifiOff, X } from "lucide-react";
+import { company, services } from "@/lib/site-data";
 import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
 import { CHAT_ASK_EVENT, CHAT_FINISH_EVENT, chatSessionId, clearChatSession, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
 import { officeStatus } from "@/lib/office-hours";
@@ -16,6 +16,17 @@ const STARTERS = [
   "Are our inspections due?",
   "Help with an inspection report",
 ];
+
+// One-time greeting above the launcher, matched to the page so it reads as help, not a pop-up.
+const TEASER_KEY = "fpsc-teaser-seen";
+function teaserFor(pathname: string): { text: string; ask: string } {
+  const slug = pathname.match(/^\/services\/([^/]+)/)?.[1];
+  const svc = slug ? services.find((s) => s.slug === slug) : undefined;
+  if (svc) return { text: `Is an inspection due for your ${svc.name.toLowerCase()}? I can check in seconds.`, ask: `Is an inspection due for my ${svc.name.toLowerCase()}?` };
+  if (pathname.startsWith("/service-areas") || pathname.startsWith("/locations")) return { text: "Not sure which local team covers you? Tell me your city.", ask: "Who serves my city?" };
+  if (pathname.startsWith("/contact")) return { text: "Prefer to chat? I can book an inspection for you here.", ask: "Book an inspection" };
+  return { text: "Need an inspection date or a quote? Ask me, I answer instantly.", ask: "Are our inspections due?" };
+}
 
 // Offered after an answer: the next step a building manager actually takes.
 const FOLLOW_UPS = ["Book an inspection", "Is my system due?", "Get a quote"];
@@ -134,6 +145,7 @@ export function ChatWidget() {
   // The panel stays mounted while it folds away; `closing` drives the exit, then it unmounts.
   const [closing, setClosing] = useState(false);
   const hasOpened = useRef(false);
+  const [teaser, setTeaser] = useState<{ text: string; ask: string } | null>(null);
   // How many messages came back from storage: those are already part of the conversation, so they
   // should not fly in one by one when the panel is next opened. Anything after them is new.
   const restoredCount = useRef(0);
@@ -253,6 +265,29 @@ export function ChatWidget() {
     wasOpen.current = open;
   }, [open]);
 
+  // Greet once per visit, after a pause, only if they have not chatted yet. Never on the staff portal.
+  useEffect(() => {
+    if (open || pathname.startsWith("/portal")) return setTeaser(null);
+    let seen = true;
+    try {
+      seen = !!sessionStorage.getItem(TEASER_KEY) || !!sessionStorage.getItem(CHAT_STORE);
+    } catch {
+      seen = true;
+    }
+    if (seen || hasOpened.current) return;
+    const show = window.setTimeout(() => setTeaser(teaserFor(pathname)), 9000);
+    return () => window.clearTimeout(show);
+  }, [open, pathname]);
+
+  const dismissTeaser = () => {
+    setTeaser(null);
+    try {
+      sessionStorage.setItem(TEASER_KEY, "1");
+    } catch {
+      // storage blocked: it just may greet again
+    }
+  };
+
   // Document-level, not on the panel: clicking a suggestion removes the button that had focus, and
   // a panel-scoped handler would stop firing once focus fell back to <body>.
   useEffect(() => {
@@ -322,23 +357,54 @@ export function ChatWidget() {
   const showFollowUps = status === "ready" && lastIsAnswer && connected && !error;
 
   if (!open) {
+    const openChat = (ask?: string) => {
+      hasOpened.current = true;
+      dismissTeaser();
+      setOpen(true);
+      if (ask) window.setTimeout(() => send(ask), 60);
+    };
     return (
-      <button
-        ref={launcherRef}
-        onClick={() => {
-          hasOpened.current = true;
-          setOpen(true);
-        }}
-        data-returning={hasOpened.current || undefined}
-        aria-label={`Open chat assistant. ${statusLabel}`}
-        className={`fx-chat-launcher fx-tilt fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5 rounded-sm bg-primary px-4 py-3.5 text-primary-foreground shadow-[0_10px_28px_-12px_oklch(0.2_0.02_260/0.45)] ${ease} [@media(max-height:26rem)]:py-2.5 hover:shadow-[0_16px_32px_-12px_oklch(0.2_0.02_260/0.5)] ${focus}`}
-      >
-        <span className="fx-chat-icon relative">
-          <MessageSquare className="size-5" strokeWidth={1.75} />
-          {team && connected && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-success-signal ring-2 ring-primary" />}
-        </span>
-        <span className={`${meta} hidden sm:inline`}>Ask us</span>
-      </button>
+      <>
+        {teaser && (
+          <div
+            role="status"
+            className="fx-chat-teaser fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+4.75rem)] right-[max(1.25rem,env(safe-area-inset-right))] z-50 w-[min(17rem,calc(100vw-2.5rem))] border border-border border-t-2 border-t-primary bg-card p-3 pr-9 text-sm text-card-foreground shadow-[0_18px_40px_-18px_oklch(0.2_0.02_260/0.45)]"
+          >
+            <button type="button" onClick={() => openChat(teaser.ask)} className={`block text-left leading-snug ${focus}`}>
+              {teaser.text}
+              <span className="mt-2 flex items-center gap-1 font-display text-xs uppercase tracking-[0.16em] text-primary">
+                Ask now <ArrowRight className="size-3.5" aria-hidden />
+              </span>
+            </button>
+            <button type="button" onClick={dismissTeaser} aria-label="Dismiss" className={`absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-sm text-muted-foreground hover:text-foreground ${focus}`}>
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+        <button
+          ref={launcherRef}
+          onClick={() => openChat()}
+          data-returning={hasOpened.current || undefined}
+          data-live={(team && connected) || undefined}
+          aria-label={`Open chat assistant. ${statusLabel}`}
+          className={`fx-chat-launcher fx-tilt group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 flex items-stretch shadow-[0_14px_34px_-14px_oklch(0.2_0.02_260/0.55)] ${ease} hover:shadow-[0_20px_40px_-14px_oklch(0.2_0.02_260/0.6)] ${focus}`}
+        >
+          {/* Label: what it is and whether anyone is in. Hidden on phones, where the mark alone is the button. */}
+          <span className="hidden flex-col justify-center bg-primary px-4 text-left text-primary-foreground sm:flex">
+            <span className="flex items-center gap-1.5 font-display text-sm font-bold uppercase tracking-[0.14em]">
+              Ask {company.shortName}
+              <ArrowRight className={`size-3.5 transition-transform duration-300 ${ease} group-hover:translate-x-1`} aria-hidden />
+            </span>
+            <span className="text-xs text-primary-foreground/85">{connected ? (team ? "Offices open, ask anything" : "Answers 24/7") : "You're offline"}</span>
+          </span>
+          {/* The mark: the brand flame on a charcoal plate cut as a speech bubble (tail via CSS). */}
+          <span className="fx-chat-plate relative grid size-14 place-items-center border-t-2 border-primary bg-secondary [@media(max-height:26rem)]:size-12">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
+            <img src={company.logo} alt="" className="fx-chat-flame size-9" />
+            <span className={`fx-chat-led absolute right-1.5 top-1.5 size-2.5 rounded-full ${team && connected ? "bg-success-signal" : "border border-secondary-foreground/70"}`} aria-hidden />
+          </span>
+        </button>
+      </>
     );
   }
 
