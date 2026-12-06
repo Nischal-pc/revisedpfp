@@ -5,7 +5,7 @@ import { Mail, MessagesSquare, Phone } from "lucide-react";
 import { customerHistory, getChat, getLead } from "@/lib/leads";
 import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, Transcript, meta } from "@/components/admin/leads-view";
-import { AssignControl, DeleteLeadButton, LeadActions, ValueControl, LocalTime, ReplyMenu, SlaBadge, SummaryButton } from "@/components/admin/leads-ui";
+import { AssignControl, DeleteLeadButton, LeadActions, LostReasonControl, ValueControl, LocalTime, ReplyMenu, SlaBadge, SummaryButton } from "@/components/admin/leads-ui";
 import { canWorkLead, loadStaff } from "@/lib/assignment";
 
 export const metadata: Metadata = { title: "Lead", robots: { index: false } };
@@ -67,6 +67,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <Row label="Phone">{lead.phone}</Row>
               <Row label="Email">{lead.email}</Row>
               <Row label="Company">{lead.company}</Row>
+              <Row label="Came from">{lead.source ? `${lead.source}${lead.sourceDetail ? ` (${lead.sourceDetail})` : ""}` : null}</Row>
               <Row label="City">{lead.city}</Row>
               <Row label="Member">{lead.member ?? (lead.city ? "Not a listed city: route manually" : null)}</Row>
               <Row label="Building">{lead.buildingType}</Row>
@@ -105,6 +106,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
           <section className="space-y-5 border border-border bg-background p-4">
             <AssignControl id={lead.id} current={lead.assignedTo} options={options} meId={ctx.id} />
+            {lead.status === "closed" && <LostReasonControl id={lead.id} current={lead.lostReason} />}
             {lead.status === "booked" && <ValueControl id={lead.id} cents={lead.valueCents} />}
             <LeadActions id={lead.id} status={lead.status} urgent={lead.urgent} notes={lead.notes ?? ""} />
             {ctx.role === "admin" && <DeleteLeadButton id={lead.id} label={lead.name || lead.email || lead.phone || "this lead"} />}

@@ -9,6 +9,7 @@ import { chatMessages, chatSessions, leads, LEAD_KINDS, LEAD_STATUSES, type Lead
 import { servingMember, servingMemberSlug } from "@/lib/contact";
 import type { LeadScope } from "@/lib/staff";
 import { siteUrl } from "@/lib/email";
+import { isLostReason } from "@/lib/source";
 import { autoAssign, canWorkLead, loadStaff, notifyAssigned } from "@/lib/assignment";
 
 /*
@@ -86,6 +87,8 @@ export async function createLead(l: {
   systems?: string[];
   details?: string;
   deficiencies?: string;
+  source?: string | null;
+  sourceDetail?: string | null;
 }): Promise<string | null> {
   try {
     await ensureDatabaseReady();
@@ -107,6 +110,8 @@ export async function createLead(l: {
       systems: l.systems ?? [],
       details: l.details || null,
       deficiencies: l.deficiencies || null,
+      source: l.source || null,
+      sourceDetail: l.sourceDetail || null,
       createdAt: now,
       updatedAt: now,
     });
@@ -213,7 +218,7 @@ export async function deleteLead(id: string) {
   return true;
 }
 
-export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean; value?: number | null }, scope?: LeadScope) {
+export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean; value?: number | null; lostReason?: string | null }, scope?: LeadScope) {
   await ensureDatabaseReady();
   const current = await getLead(id, scope);
   if (!current) return null; // out of scope reads as "not found", never as an edit
@@ -226,6 +231,9 @@ export async function updateLead(id: string, patch: { status?: LeadStatus; notes
   }
   if (typeof patch.notes === "string") set.notes = patch.notes.slice(0, 5000);
   if (typeof patch.urgent === "boolean") set.urgent = patch.urgent;
+  // Only the known reasons are stored; anything else is ignored. null clears it.
+  if (patch.lostReason === null) set.lostReason = null;
+  else if (isLostReason(patch.lostReason)) set.lostReason = patch.lostReason;
   // Dollars in, cents stored. null clears it. Anything not a sane amount is ignored, not saved.
   if (patch.value === null) set.valueCents = null;
   else if (typeof patch.value === "number" && Number.isFinite(patch.value) && patch.value >= 0 && patch.value <= 10_000_000) set.valueCents = Math.round(patch.value * 100);

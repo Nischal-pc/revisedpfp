@@ -2,6 +2,7 @@ import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { ChatWidget } from '@/components/chat-widget'
 import { FxTilt } from '@/components/fx-tilt'
+import { SourceCapture } from '@/components/source-capture'
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -12,6 +13,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <SiteFooter />
       <ChatWidget />
       <FxTilt />
+      <SourceCapture />
     </div>
   )
 }

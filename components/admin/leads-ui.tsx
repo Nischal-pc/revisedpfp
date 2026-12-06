@@ -6,6 +6,7 @@ import { AlertTriangle, Check, LogOut, Sparkles } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 import { slaFor } from "@/lib/sla";
 import { REPLY_TEMPLATES, replyLink } from "@/lib/replies";
+import { LOST_REASONS } from "@/lib/source";
 
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em]";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -128,6 +129,33 @@ export function AssignControl({ id, current, options, meId }: { id: string; curr
       </div>
       {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       {error && <p className="mt-2 text-xs text-primary">{error}</p>}
+    </div>
+  );
+}
+
+/** Why a closed lead was lost. Optional, but it is what tells the business what to fix. */
+export function LostReasonControl({ id, current }: { id: string; current: string | null }) {
+  const router = useRouter();
+  const [v, setV] = useState(current ?? "");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save(next: string) {
+    setBusy(true);
+    setFailed(false);
+    const res = await fetch(`/api/admin/leads/${id}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lostReason: next || null }) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) return setFailed(true);
+    setV(next);
+    router.refresh();
+  }
+  return (
+    <div>
+      <label htmlFor={`lost-${id}`} className={`${meta} mb-2 block text-muted-foreground`}>Why was it lost?</label>
+      <select id={`lost-${id}`} value={v} disabled={busy} onChange={(e) => save(e.target.value)} className={`min-h-9 w-full rounded-sm border border-border bg-background px-2 text-sm ${focus}`}>
+        <option value="">Not recorded</option>
+        {LOST_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+      </select>
+      {failed && <p className="mt-2 text-xs text-primary">Couldn&apos;t save. Try again.</p>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ let failed = 0;
 const ok = (n: string, c: boolean, x = "") => { console.log(`  ${c ? "PASS" : "FAIL"} ${n}${c ? "" : " " + x}`); if (!c) failed++; };
 const now = new Date("2026-12-09T18:00:00Z"); // Wednesday
 const d = (s: string) => new Date(s);
-const L = (o: object) => ({ kind: "service", status: "new", urgent: false, createdAt: d("2026-12-08T15:00:00Z"), updatedAt: d("2026-12-08T15:00:00Z"), firstContactedAt: null, memberSlug: "parkland-fire-protection", assignedTo: null, valueCents: null, city: "Yorkton", systems: ["Fire Alarm"], buildingType: "Office", ...o });
+const L = (o: object) => ({ kind: "service", status: "new", urgent: false, createdAt: d("2026-12-08T15:00:00Z"), updatedAt: d("2026-12-08T15:00:00Z"), firstContactedAt: null, memberSlug: "parkland-fire-protection", assignedTo: null, valueCents: null, city: "Yorkton", systems: ["Fire Alarm"], buildingType: "Office", source: null, lostReason: null, ...o });
 const m = buildMetrics(
   [L({}), L({ status: "booked", firstContactedAt: d("2026-12-08T15:30:00Z"), valueCents: 450000, assignedTo: "u1" }), L({ kind: "reminder" }), L({ createdAt: d("2026-11-20T15:00:00Z") }), L({ memberSlug: null })],
   [{ startedAt: d("2026-12-08T10:00:00Z"), hasLead: true, labels: ["out-of-service"], firstPage: "/services/sprinklers", turns: 4 }, { startedAt: d("2026-12-09T10:00:00Z"), hasLead: false, labels: [], firstPage: "/services/sprinklers/", turns: 2 }],
@@ -54,6 +54,12 @@ ok("scorecard row per member with booked rate, value, reply time", park.leads ==
 ok("scorecard counts that member's overdue leads", park.overdue === 1, String(park.overdue));
 ok("unplaced leads get their own row", sc.scorecard.some((r) => r.name === "Not placed yet" && r.leads === 1));
 ok("health and reminders pass through", sc.health?.emailConfigured === false && sc.reminders.active === 3);
+
+console.log("channels and lost reasons:");
+const cm = buildMetrics([L({ source: "Search", status: "booked" }), L({ source: "Search" }), L({ source: "Paid ads", status: "closed", lostReason: "price" }), L({ status: "closed" })], [], now, 30);
+ok("channels ranked with booked rate", cm.channels[0].label === "Search" && cm.channels[0].leads === 2 && cm.channels[0].bookedPct === 50, JSON.stringify(cm.channels));
+ok("leads without a source are shown as not recorded", cm.channels.some((c) => c.label === "Not recorded" && c.leads === 1));
+ok("lost reasons use readable labels and count unrecorded", cm.lostReasons.some((r) => r.label === "Price too high" && r.n === 1) && cm.lostReasons.some((r) => r.label === "Not recorded" && r.n === 1) && cm.lostCount === 2);
 const empty = buildMetrics([], [], now, 30);
 ok("empty data does not divide by zero", empty.demand.afterHoursPct === null && empty.demand.chatToRequestPct === null && empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
 console.log(failed ? `\nmetrics: ${failed} failed` : "\nmetrics: all checks passed");

@@ -1,12 +1,13 @@
 import { businessMinutes, provincesFor, SLA } from "@/lib/sla";
 import { CLOSE_HOUR, OPEN_HOUR, ZONES } from "@/lib/office-hours";
+import { lostReasonLabel } from "@/lib/source";
 import { members } from "@/lib/site-data";
 
 /*
  * Business metrics for the admin dashboard. buildMetrics is pure (rows in, numbers out) so it can
  * be tested without a database; getMetrics (lib/metrics-data.ts) feeds it from Turso.
  */
-export type MLead = { kind: string; status: string; urgent: boolean; createdAt: Date; updatedAt: Date; firstContactedAt: Date | null; memberSlug: string | null; assignedTo: string | null; valueCents: number | null; city: string | null; systems: string[]; buildingType: string | null };
+export type MLead = { kind: string; status: string; urgent: boolean; createdAt: Date; updatedAt: Date; firstContactedAt: Date | null; memberSlug: string | null; assignedTo: string | null; valueCents: number | null; city: string | null; systems: string[]; buildingType: string | null; source: string | null; lostReason: string | null };
 export type Health = { emailConfigured: boolean; cronConfigured: boolean; coordinators: number; unattached: number; onCall: number; membersWithoutCoordinator: string[] };
 export type RemindersInfo = { active: number; unsubscribed: number; sent: number };
 export type MOpts = { names?: Map<string, string>; renewals?: { d30: number; d60: number }; health?: Health; reminders?: RemindersInfo };
@@ -135,7 +136,26 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
     if (businessMinutes(l.createdAt, now, provincesFor(l.memberSlug)) >= SLA.breachHours * 60 * (l.urgent ? SLA.urgentFactor : 1)) row(l.memberSlug).overdue++;
   }
 
+  // Channels with how well each converts: a channel that brings many leads but books none is wasted spend.
+  const chan = new Map<string, { leads: number; booked: number }>();
+  for (const l of cur) {
+    const k = l.source ?? "Not recorded";
+    const r = chan.get(k) ?? { leads: 0, booked: 0 };
+    r.leads++;
+    if (l.status === "booked") r.booked++;
+    chan.set(k, r);
+  }
+  const lost = cur.filter((l) => l.status === "closed");
+  const lostBy = new Map<string, number>();
+  for (const l of lost) {
+    const k = lostReasonLabel(l.lostReason) ?? "Not recorded";
+    lostBy.set(k, (lostBy.get(k) ?? 0) + 1);
+  }
+
   return {
+    channels: [...chan].map(([label, r]) => ({ label, leads: r.leads, booked: r.booked, bookedPct: r.leads ? Math.round((r.booked / r.leads) * 100) : null })).sort((a, b) => b.leads - a.leads),
+    lostReasons: [...lostBy].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n),
+    lostCount: lost.length,
     scorecard: [...card.values()].map((r) => ({ name: r.name, leads: r.leads, booked: r.booked, bookedPct: r.leads ? Math.round((r.booked / r.leads) * 100) : null, overdue: r.overdue, valueCents: r.valueCents, avgFirstReplyMin: r.waits.length ? Math.round(r.waits.reduce((a, b) => a + b, 0) / r.waits.length) : null })).sort((a, b) => b.leads - a.leads),
     health: opts.health ?? null,
     reminders: opts.reminders ?? { active: 0, unsubscribed: 0, sent: 0 },
