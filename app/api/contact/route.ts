@@ -47,6 +47,8 @@ export async function POST(req: Request) {
     name, email, phone, company: org, city, services, message, source: "Contact form",
     dashboardUrl: leadId ? leadUrl(leadId) : undefined,
   });
-  if (error) return NextResponse.json({ error }, { status: 502 });
+  // Saved on the dashboard, so an office-email failure is not the customer's problem.
+  if (error && !leadId) return NextResponse.json({ error }, { status: 502 });
+  if (error) console.error("Lead", leadId, "saved but office email failed:", error);
   return NextResponse.json({ ok: true });
 }
