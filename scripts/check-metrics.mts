@@ -69,6 +69,23 @@ const last = tr.series[11], prev = tr.series[10];
 ok("this week: booked, value, reply time and within-2h", last.booked === 1 && last.valueCents === 100000 && last.avgReplyMin === 30 && last.slaPct === 100, JSON.stringify(last));
 ok("last week: 3h reply misses the 2h target", prev.avgReplyMin === 180 && prev.slaPct === 0, JSON.stringify(prev));
 ok("a week with nothing to measure is null, not zero", tr.series[0].avgReplyMin === null && tr.series[0].slaPct === null);
+
+console.log("money and speed:");
+const mv = buildMetrics([
+  L({ status: "booked", valueCents: 400000, firstContactedAt: d("2026-12-08T15:30:00Z") }),   // replied in 30m, booked
+  L({ status: "booked", valueCents: 600000, firstContactedAt: d("2026-12-08T15:45:00Z") }),   // replied in 45m, booked
+  L({ status: "closed", firstContactedAt: d("2026-12-09T15:00:00Z") }),                       // replied next day, lost
+  L({ status: "new" }),                                                                       // waiting since Tue 9am: overdue
+  L({ status: "contacted", firstContactedAt: d("2026-12-08T16:00:00Z") }),                    // fresh contact: not at risk
+  L({ status: "new", createdAt: d("2026-11-25T15:00:00Z"), updatedAt: d("2026-11-25T15:00:00Z") }), // 2 weeks old
+], [], now, 30);
+ok("average job comes from booked leads with a value", mv.money.avgJobCents === 500000, String(mv.money.avgJobCents));
+ok("win rate = booked / (booked + closed)", mv.money.winRatePct === 67, String(mv.money.winRatePct));
+ok("pipeline = open x average job x win rate", mv.money.openCount === 3 && mv.money.pipelineCents === Math.round(3 * 500000 * (2 / 3)), String(mv.money.pipelineCents));
+ok("at risk = overdue, gone quiet or over a week old, never more than the pipeline", mv.money.atRiskCount === 2 && mv.money.atRiskCents === Math.round(2 * 500000 * (2 / 3)) && mv.money.atRiskCents! <= mv.money.pipelineCents!, JSON.stringify(mv.money));
+ok("speed buckets: fast replies booked, slow one lost", mv.speed[0].leads === 2 && mv.speed[0].bookedPct === 100 && mv.speed[1].leads === 1 && mv.speed[3].leads === 1 && mv.speed[3].bookedPct === 0, JSON.stringify(mv.speed));
+const noVal = buildMetrics([L({ status: "booked" }), L({})], [], now, 30);
+ok("without job values the money is unknown, not zero", noVal.money.pipelineCents === null && noVal.money.atRiskCents === null && noVal.money.atRiskCount === 1);
 const empty = buildMetrics([], [], now, 30);
 ok("empty data does not divide by zero", empty.demand.afterHoursPct === null && empty.demand.chatToRequestPct === null && empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
 console.log(failed ? `\nmetrics: ${failed} failed` : "\nmetrics: all checks passed");

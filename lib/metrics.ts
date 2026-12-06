@@ -165,7 +165,38 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
     lostBy.set(k, (lostBy.get(k) ?? 0) + 1);
   }
 
+  // ---- money: what the open pipeline is worth, and what is going cold -------------------------
+  // Uses every loaded lead (not just this period) so one or two jobs do not swing the average.
+  const valuedAll = real.filter((l) => l.status === "booked" && l.valueCents != null);
+  const avgJobCents = valuedAll.length ? Math.round(valuedAll.reduce((a, l) => a + (l.valueCents ?? 0), 0) / valuedAll.length) : null;
+  const decidedAll = real.filter((l) => l.status === "booked" || l.status === "closed");
+  const winAll = decidedAll.length ? decidedAll.filter((l) => l.status === "booked").length / decidedAll.length : null;
+  const isOverdue = (l: MLead) => l.status === "new" && !l.firstContactedAt && businessMinutes(l.createdAt, now, provincesFor(l.memberSlug)) >= SLA.breachHours * 60 * (l.urgent ? SLA.urgentFactor : 1);
+  const isStale = (l: MLead) => l.status === "contacted" && t - l.updatedAt.getTime() > 3 * 86_400_000;
+  const isOld = (l: MLead) => t - l.createdAt.getTime() > 7 * 86_400_000;
+  const atRisk = open.filter((l) => isOverdue(l) || isStale(l) || isOld(l));
+
+  // ---- speed pays: booked rate by how fast the first reply came (office time) -----------------
+  const SPEED = [["Under 1 hour", 0, 60], ["1 to 4 hours", 60, 240], ["Same day", 240, 540], ["Next day or later", 540, Infinity]] as const;
+  const replied = real.filter((l) => l.firstContactedAt);
+  const speed = SPEED.map(([label, lo, hi]) => {
+    const inB = replied.filter((l) => { const m = businessMinutes(l.createdAt, l.firstContactedAt!, provincesFor(l.memberSlug)); return m >= lo && m < hi; });
+    const b = inB.filter((l) => l.status === "booked").length;
+    return { label, leads: inB.length, booked: b, bookedPct: inB.length ? Math.round((b / inB.length) * 100) : null };
+  });
+
   return {
+    money: {
+      avgJobCents,
+      winRatePct: winAll === null ? null : Math.round(winAll * 100),
+      openCount: open.length,
+      // Expected value, not a promise: open leads x average job x the share you usually win.
+      pipelineCents: avgJobCents !== null && winAll !== null ? Math.round(open.length * avgJobCents * winAll) : null,
+      atRiskCount: atRisk.length,
+      // Weighted the same way as the pipeline, so 'going cold' is always the at-risk share of it.
+      atRiskCents: avgJobCents !== null && winAll !== null ? Math.round(atRisk.length * avgJobCents * winAll) : null,
+    },
+    speed,
     channels: [...chan].map(([label, r]) => ({ label, leads: r.leads, booked: r.booked, bookedPct: r.leads ? Math.round((r.booked / r.leads) * 100) : null })).sort((a, b) => b.leads - a.leads),
     lostReasons: [...lostBy].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n),
     lostCount: lost.length,
