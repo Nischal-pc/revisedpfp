@@ -72,9 +72,10 @@ export default function PortalPage() {
         </dl>
         <p className="mt-12 text-sm text-muted-foreground">
           Staff managing website news and job postings:{" "}
-          <Link href="/portal/admin/signin" className="font-semibold text-foreground hover:text-primary">
+          {/* Plain <a>: a full page load into the staff area (see components/site-footer.tsx). */}
+          <a href="/portal/admin/signin" className="font-semibold text-foreground hover:text-primary">
             sign in here
-          </Link>
+          </a>
           .
         </p>
       </section>

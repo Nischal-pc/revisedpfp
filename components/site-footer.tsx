@@ -104,7 +104,10 @@ export function SiteFooter() {
             <li><Link href="/privacy" className="hover:text-secondary-foreground">Privacy</Link></li>
             <li><Link href="/terms" className="hover:text-secondary-foreground">Terms</Link></li>
             <li><Link href="/accessibility" className="hover:text-secondary-foreground">Accessibility</Link></li>
-            <li><Link href="/portal/admin/signin" className="hover:text-secondary-foreground">Staff sign in</Link></li>
+            {/* A plain <a>, not <Link>: this goes into the staff area, where the server redirects a signed-in
+                visitor on to their own page. As a soft in-app navigation that redirect left the page blank
+                until a refresh; a normal link is a full page load, which is exactly what the refresh did. */}
+            <li><a href="/portal/admin/signin" className="hover:text-secondary-foreground">Staff sign in</a></li>
           </ul>
         </div>
       </div>
