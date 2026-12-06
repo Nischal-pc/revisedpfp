@@ -7,11 +7,23 @@ import type { Metrics } from "@/lib/metrics";
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em] text-muted-foreground";
 const RANGES = [7, 30, 90] as const;
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: "bad" }) {
+export function SectionHead({ n, title, children }: { n: string; title: string; children?: React.ReactNode }) {
   return (
-    <div className="border border-border bg-background p-4">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-2">
+      <h2 className="flex items-baseline gap-3 font-display text-lg font-bold uppercase tracking-[0.06em] text-foreground">
+        <span className="text-xs tracking-[0.16em] text-primary">{n}</span>
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: "bad" | "good" }) {
+  return (
+    <div className={`border border-border border-t-2 bg-background p-4 ${tone === "bad" ? "border-t-primary" : tone === "good" ? "border-t-success" : "border-t-foreground"}`}>
       <p className={meta}>{label}</p>
-      <p className={`mt-1 font-display text-3xl font-bold tabular-nums ${tone === "bad" ? "text-primary" : "text-foreground"}`}>{value}</p>
+      <p className={`mt-2 font-display text-4xl font-bold tabular-nums leading-none ${tone === "bad" ? "text-primary" : tone === "good" ? "text-success" : "text-foreground"}`}>{value}</p>
       {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
     </div>
   );
@@ -44,7 +56,7 @@ function Trend({ series }: { series: Metrics["series"] }) {
         const h = (s.leads / maxL) * ih;
         return (
           <g key={s.weekStart}>
-            <rect x={pad.l + bw * i + bw * 0.2} y={pad.t + ih - h} width={bw * 0.6} height={h} className="fill-primary"><title>{`Week of ${s.weekStart}: ${s.leads} requests, ${s.chats} chats`}</title></rect>
+            <rect x={pad.l + bw * i + bw * 0.2} y={pad.t + ih - h} width={bw * 0.6} height={h} className={i === series.length - 1 ? "fill-primary" : "fill-muted-foreground/30"}><title>{`Week of ${s.weekStart}: ${s.leads} requests, ${s.chats} chats`}</title></rect>
             {i % 2 === 0 && <text x={pad.l + bw * i + bw / 2} y={H - 8} textAnchor="middle" className="fill-muted-foreground text-xs">{s.weekStart.slice(5)}</text>}
           </g>
         );
@@ -62,7 +74,7 @@ function Bars({ rows, empty }: { rows: { label: string; n: number; extra?: strin
       {rows.map((r) => (
         <li key={r.label} className="text-sm">
           <div className="flex justify-between gap-2"><span className="truncate">{r.label}</span><span className="tabular-nums text-muted-foreground">{r.n}{r.extra ? ` · ${r.extra}` : ""}</span></div>
-          <div className="mt-1 h-2 bg-muted"><div className="h-2 bg-primary" style={{ width: `${(r.n / max) * 100}%` }} /></div>
+          <div className="mt-1 h-1.5 bg-muted"><div className="h-1.5 bg-foreground/70" style={{ width: `${(r.n / max) * 100}%` }} /></div>
         </li>
       ))}
     </ul>
@@ -86,31 +98,28 @@ export function LeadAnalytics() {
 
   const funnelMax = Math.max(1, ...(m?.funnel.map((f) => f.n) ?? [1]));
   return (
-    <section className="mb-10" aria-labelledby="perf-h">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 id="perf-h" className="font-display text-xl font-bold uppercase tracking-[0.04em]">Lead performance</h2>
-          <p className="text-sm text-muted-foreground">Requests from the chat, contact form and repair quotes, across every member.</p>
-        </div>
+    <section className="mb-10" >
+      <SectionHead n="01" title="Lead performance">
         <div className="flex border border-border" role="group" aria-label="Period">
           {RANGES.map((r) => (
             <button key={r} type="button" aria-pressed={days === r} onClick={() => setDays(r)} className={`px-3 py-1.5 text-sm font-semibold ${days === r ? "bg-secondary text-secondary-foreground" : "bg-background hover:bg-muted"}`}>{r}d</button>
           ))}
         </div>
-      </div>
+      </SectionHead>
+      <p className="-mt-2 mb-4 text-sm text-muted-foreground">Requests from the chat, contact form and repair quotes, across every member.</p>
       {failed && <p className="border border-border bg-background p-4 text-sm text-primary">Couldn&apos;t load the numbers. Refresh to try again.</p>}
       {!m && !failed && <div className="h-40 animate-pulse border border-border bg-background" aria-busy />}
       {m && (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Kpi label="Requests" value={String(m.leads)} sub={<Delta now={m.leads} prev={m.leadsPrev} />} />
-            <Kpi label="Booked" value={String(m.booked)} sub={m.bookedRate === null ? "no requests yet" : `${m.bookedRate}% of requests`} />
+            <Kpi label="Booked" value={String(m.booked)} tone={m.booked ? "good" : undefined} sub={m.bookedRate === null ? "no requests yet" : `${m.bookedRate}% of requests`} />
             <Kpi label="Avg. time to first reply" value={m.avgFirstContactMin === null ? "n/a" : formatWait(m.avgFirstContactMin)} sub="office hours only" />
             <Kpi label="Overdue now" value={String(m.overdue)} tone={m.overdue ? "bad" : undefined} sub="waiting 4h+ with no reply" />
           </div>
           <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
             <div className="border border-border bg-background p-4">
-              <p className={meta}>Weekly: <span className="text-primary">■</span> requests · <span className="text-foreground">━</span> chats</p>
+              <p className={meta}>Weekly: <span className="text-muted-foreground">■</span> requests (this week <span className="text-primary">■</span>) · <span className="text-foreground">━</span> chats</p>
               <Trend series={m.series} />
             </div>
             <div className="border border-border bg-background p-4">
@@ -119,7 +128,7 @@ export function LeadAnalytics() {
                 {m.funnel.map((f, i) => (
                   <li key={f.label} className="text-sm">
                     <div className="flex justify-between"><span>{f.label}</span><span className="tabular-nums text-muted-foreground">{f.n}</span></div>
-                    <div className="mt-1 h-2 bg-muted"><div className={`h-2 ${i === m.funnel.length - 1 ? "bg-success" : "bg-primary"}`} style={{ width: `${(f.n / funnelMax) * 100}%` }} /></div>
+                    <div className="mt-1 h-1.5 bg-muted"><div className={`h-1.5 ${i === m.funnel.length - 1 ? "bg-success" : "bg-foreground/70"}`} style={{ width: `${(f.n / funnelMax) * 100}%` }} /></div>
                   </li>
                 ))}
               </ol>

@@ -30,6 +30,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Icon } from "@/components/icon";
+import { SectionHead } from "@/components/admin/lead-analytics";
 import { LeadAnalytics } from "@/components/admin/lead-analytics";
 import type { Job } from "@/lib/jobs/types";
 
@@ -213,19 +214,22 @@ export default function AdminDashboardPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        <div className="mb-8">
-          <h1 className="font-display text-3xl font-bold uppercase tracking-[0.04em] text-foreground">
-            Admin Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Post new jobs & articles, manage existing entries, and monitor website content in real time.
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-foreground pb-5">
+          <div>
+            <p className="font-display text-[0.7rem] uppercase tracking-[0.2em] text-primary">Control panel</p>
+            <h1 className="mt-1 font-display text-4xl font-bold uppercase leading-none tracking-[0.03em] text-foreground">Overview</h1>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}
+            {session.user.name ? <> · Welcome back, <span className="font-medium text-foreground">{session.user.name.split(" ")[0]}</span></> : null}
           </p>
         </div>
 
         <LeadAnalytics />
 
         {/* Overview Stats Cards */}
-        <div className="grid gap-4 mb-8 sm:grid-cols-2 lg:grid-cols-4">
+        <SectionHead n="02" title="Website content" />
+        <div className="mb-10 grid gap-4 sm:grid-cols-3">
           <Card className="border-border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-xs font-display uppercase tracking-wider text-muted-foreground">
@@ -268,56 +272,31 @@ export default function AdminDashboardPage() {
               </p>
             </CardContent>
           </Card>
-
-          <Card className="border-border">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-xs font-display uppercase tracking-wider text-muted-foreground">
-                System Access
-              </CardTitle>
-              <Icon icon={Users} size={16} className="text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold font-display text-foreground">2</div>
-              <p className="text-xs text-muted-foreground mt-1">Authorized admin accounts</p>
-            </CardContent>
-          </Card>
         </div>
 
 
 
-        {/* Staff accounts. Only admins reach this dashboard, so only admins see the link. */}
-        <Link
-          href="/portal/admin/team"
-          className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-border bg-background p-5 transition-colors hover:border-foreground/40"
-        >
-          <div>
-            <div className="flex items-center gap-2 font-display text-xs uppercase tracking-wider text-muted-foreground">
-              <Icon icon={Users} size={16} />
-              Team
+        <SectionHead n="03" title="Work areas" />
+        <div className="mb-10 grid gap-4 md:grid-cols-2">
+          <Link href="/portal/admin/leads" className="group flex items-center justify-between gap-4 border border-primary bg-background p-5 transition-colors hover:bg-primary/5">
+            <div>
+              <p className="font-display text-[0.7rem] uppercase tracking-[0.16em] text-primary">Customer leads</p>
+              <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Leads and chats</p>
+              <p className="mt-1 text-sm text-muted-foreground">Every request, quote, reminder and chat from the website.</p>
             </div>
-            <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Staff accounts</p>
-            <p className="text-sm text-muted-foreground">
-              Add a coordinator so they can work the leads inbox, or change who has full access.
-            </p>
-          </div>
-        </Link>
-
-        {/* Customer leads from the website chat, reminders and contact page */}
-        <Link
-          href="/portal/admin/leads"
-          className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-primary bg-background p-5 transition-colors hover:bg-primary/5"
-        >
-          <div>
-            <div className="flex items-center gap-2 font-display text-xs uppercase tracking-wider text-primary">
-              <Icon icon={Users} size={16} />
-              Customer leads
+            <span aria-hidden className="font-display text-2xl text-primary transition-transform group-hover:translate-x-1">→</span>
+          </Link>
+          <Link href="/portal/admin/team" className="group flex items-center justify-between gap-4 border border-border bg-background p-5 transition-colors hover:border-foreground/40">
+            <div>
+              <p className="font-display text-[0.7rem] uppercase tracking-[0.16em] text-muted-foreground">Team</p>
+              <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Staff accounts</p>
+              <p className="mt-1 text-sm text-muted-foreground">Add coordinators, set their company and who is on call.</p>
             </div>
-            <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Leads and chats</p>
-            <p className="text-sm text-muted-foreground">Every request, quote, reminder sign-up and chat from the website, in one place.</p>
-          </div>
-          <span className="bg-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary-foreground">Open leads</span>
-        </Link>
+            <span aria-hidden className="font-display text-2xl text-muted-foreground transition-transform group-hover:translate-x-1">→</span>
+          </Link>
+        </div>
 
+        <SectionHead n="04" title="Publish and manage" />
         {/* Management Control Link Cards */}
         <div className="grid gap-6 mb-10 md:grid-cols-2">
           {/* Job Postings Control Card */}
