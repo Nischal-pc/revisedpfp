@@ -30,16 +30,16 @@ export const REPLY_TEMPLATES: ReplyTemplate[] = [
     id: "missed",
     label: "Missed your call",
     subject: "Sorry we missed you",
-    body: `Hi {name},\n\nWe tried to reach you about {service} and missed you. You can call us back on ${company.phone}, or reply here with a good time.\n\nThanks,\n`,
+    body: `Hi {name},\n\nWe tried to reach you about {service} and missed you. You can call us back on {phone}, or reply here with a good time.\n\nThanks,\n`,
   },
 ];
 
 const SERVICE_FALLBACK = "your fire protection service";
 
 /** The mailto link for a template, with the lead's name and service filled in. */
-export function replyLink(t: ReplyTemplate, lead: { name: string | null; email: string; systems: string[]; kind: string }, sender: string) {
+export function replyLink(t: ReplyTemplate, lead: { name: string | null; email: string; systems: string[]; kind: string }, sender: string, phone = company.phone) {
   const first = (lead.name ?? "").trim().split(/\s+/)[0] || "there";
   const service = lead.systems[0]?.toLowerCase() || SERVICE_FALLBACK;
-  const fill = (s: string) => s.replaceAll("{name}", first).replaceAll("{service}", service);
+  const fill = (s: string) => s.replaceAll("{name}", first).replaceAll("{service}", service).replaceAll("{phone}", phone);
   return `mailto:${lead.email}?subject=${encodeURIComponent(fill(t.subject))}&body=${encodeURIComponent(fill(t.body) + sender)}`;
 }

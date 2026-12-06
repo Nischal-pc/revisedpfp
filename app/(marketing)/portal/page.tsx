@@ -4,6 +4,7 @@ import { ArrowUpRight, FileText, CalendarClock, ClipboardList } from "lucide-rea
 import { PageHero } from "@/components/page-hero";
 import { Button } from "@/components/ui/button";
 import { company } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Customer Portal | ${company.name}`,
@@ -28,7 +29,9 @@ const features = [
   },
 ];
 
-export default function PortalPage() {
+export default async function PortalPage() {
+  const { company } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <>
       <PageHero

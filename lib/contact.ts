@@ -1,4 +1,5 @@
 import { cities, company, getMember } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export type ServiceRequest = {
   name: string;
@@ -34,10 +35,11 @@ export function servingMemberSlug(city = "") {
 
 /** Emails a service request to the office via Resend. Returns an error message for the visitor, or null on success. */
 export async function sendServiceRequest(r: ServiceRequest): Promise<string | null> {
+  const { phone } = (await getSiteContent()).company; // live number for the error text
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.error("RESEND_API_KEY not set; service request not delivered");
-    return `Online requests are temporarily unavailable. Please call ${company.phone}.`;
+    return `Online requests are temporarily unavailable. Please call ${phone}.`;
   }
 
   const member = servingMember(r.city);
@@ -53,6 +55,8 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: process.env.CONTACT_FROM_EMAIL || "FPSC Website <onboarding@resend.dev>",
+      // Lead notifications go to CONTACT_TO_EMAIL, or the default inbox. Deliberately NOT the email
+      // shown on the site (editable in Settings): changing that must not silently reroute leads.
       to: [process.env.CONTACT_TO_EMAIL || company.email],
       ...(r.email ? { reply_to: r.email } : {}),
       subject: `${r.ref ? `${r.ref} ` : ""}${r.source === "Chat assistant" ? "[Chat] " : ""}Service request${r.city ? ` (${r.city})` : ""}${member ? ` → ${member}` : ""} from ${r.name.replace(/[\r\n]/g, " ")}`,
@@ -62,7 +66,7 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
 
   if (!res.ok) {
     console.error("Resend error", res.status, await res.text());
-    return `Could not send your request. Please call ${company.phone}.`;
+    return `Could not send your request. Please call ${phone}.`;
   }
   return null;
 }

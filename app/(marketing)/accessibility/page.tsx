@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { LegalDocument, type LegalSection } from "@/components/legal-document";
 import { company } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Accessibility | ${company.name}`,
@@ -38,7 +39,9 @@ const sections: LegalSection[] = [
   },
 ];
 
-export default function AccessibilityPage() {
+export default async function AccessibilityPage() {
+  const { company, services } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <>
       <PageHero

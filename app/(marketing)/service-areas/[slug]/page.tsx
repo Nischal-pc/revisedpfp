@@ -8,6 +8,7 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { Icon } from "@/components/icon";
 import { cities, getCity, getMember, company, services, getBranchByCity } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export function generateStaticParams() {
   return cities.map((c) => ({ slug: c.slug }));
@@ -18,6 +19,8 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  const { company } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const city = getCity(slug);
   if (!city) return {};
@@ -32,6 +35,8 @@ export default async function CityPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  const { company, services, getMember, getBranchByCity } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const city = getCity(slug);
   if (!city) notFound();

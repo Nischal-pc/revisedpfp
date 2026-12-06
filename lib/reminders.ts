@@ -8,6 +8,9 @@ import { esc, officeEmail, sendEmail, siteUrl } from "@/lib/email";
 import { servingMember } from "@/lib/contact";
 import { company, services } from "@/lib/site-data";
 import { createLead, leadUrl } from "@/lib/leads";
+import { getSiteContent } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content-merge";
+type SiteCompany = SiteContent["company"];
 
 const LEAD_DAYS = 30; // email this many days before an inspection is due
 const DAY = 86_400_000;
@@ -17,7 +20,7 @@ const REMIND_INTERVALS = new Set(["Every 6 months", "Annual", "Every 12 months",
 const fmt = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
-function footer(token: string) {
+function footer(token: string, company: SiteCompany) {
   // CASL: identify the sender, give a way to reach us, and a working unsubscribe in every message.
   const address = process.env.REMINDER_MAILING_ADDRESS;
   return `<hr style="border:none;border-top:1px solid #ddd;margin:24px 0 12px">
@@ -32,6 +35,7 @@ export type SignUpResult =
 
 /** Saves reminders for every dated inspection of one system and emails a confirmation (plus a lead copy to the office). */
 export async function signUpForReminders(input: { email: string; serviceSlug: string; lastInspected: string; city?: string; sessionId?: string | null }): Promise<SignUpResult> {
+  const { company } = await getSiteContent(); // live phone and email for the message
   const due = inspectionDue(input.serviceSlug, input.lastInspected);
   if (!due) return { ok: false, error: "We couldn't read that system or date." };
   const items = due.items.filter((i) => i.nextDue && REMIND_INTERVALS.has(i.interval));
@@ -82,7 +86,7 @@ export async function signUpForReminders(input: { email: string; serviceSlug: st
 ${dueNow.length ? `<p><b>Due now or within a month:</b></p><ul>${list(dueNow)}</ul><p><a href="${book}">Book it now</a> or call ${esc(company.phone)}.</p>` : ""}
 ${scheduled.length ? `<p>We'll email you ${LEAD_DAYS} days before each of these:</p><ul>${list(scheduled)}</ul>` : ""}
 <p>Your fire code and insurer set the actual requirement; your local team can confirm the schedule for your building.</p>
-${footer(token)}`;
+${footer(token, company)}`;
   const mailErr = await sendEmail({ to: input.email, subject: `Your ${due.service.toLowerCase()} inspection dates`, html });
   if (mailErr && scheduled.length === 0) return { ok: false, error: `We couldn't send the email. Please call ${company.phone}.` };
 
@@ -115,6 +119,7 @@ ${scheduled.length ? `<p>Scheduled reminders:</p><ul>${list(scheduled)}</ul>` : 
 
 /** Sends every reminder whose time has come. Called once a day by the cron route. */
 export async function sendDueReminders(now = new Date()) {
+  const { company } = await getSiteContent(); // live phone and email for the message
   await ensureDatabaseReady();
   const rows = await db
     .select()
@@ -133,7 +138,7 @@ export async function sendDueReminders(now = new Date()) {
 <p>Your <b>${esc(name.toLowerCase())}</b> ${esc(r.interval.toLowerCase())} inspection is due on <b>${fmt(r.dueDate)}</b>.</p>
 <p>${esc(r.detail)}</p>
 <p><a href="${siteUrl()}/contact">Book your inspection</a> or call ${esc(company.phone)}. Booking a few weeks ahead keeps you on schedule with your fire code and insurer.</p>
-${footer(r.token)}`,
+${footer(r.token, company)}`,
     });
     if (err) continue; // stays unsent; tomorrow's run retries
     await db.update(reminders).set({ sentAt: new Date() }).where(eq(reminders.id, r.id));

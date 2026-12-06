@@ -8,6 +8,7 @@ import { CtaBand } from "@/components/cta-band";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icon";
 import { company, industries, getIndustry, getService } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export function generateStaticParams() {
   return industries.map((i) => ({ slug: i.slug }));
@@ -32,6 +33,8 @@ export default async function IndustryDetailPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  const { services, getService } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const industry = getIndustry(slug);
   if (!industry) notFound();

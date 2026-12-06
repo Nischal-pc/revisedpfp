@@ -47,14 +47,14 @@ export function SlaBadge(p: { status: string; kind: string; urgent: boolean; cre
 }
 
 /** Saved replies: opens a pre-filled email in the coordinator's mail app. */
-export function ReplyMenu({ lead, sender }: { lead: { name: string | null; email: string; systems: string[]; kind: string }; sender: string }) {
+export function ReplyMenu({ lead, sender, phone }: { lead: { name: string | null; email: string; systems: string[]; kind: string }; sender: string; phone?: string }) {
   return (
     <details className="relative">
       <summary className={`inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 border border-border bg-background px-3 py-2 text-sm font-semibold ${focus}`}>Saved replies</summary>
       <ul className="absolute left-0 z-20 mt-1 w-64 border border-border bg-background shadow-sm">
         {REPLY_TEMPLATES.map((t) => (
           <li key={t.id}>
-            <a href={replyLink(t, lead, sender)} className={`block px-3 py-2 text-sm hover:bg-muted ${focus}`}>{t.label}</a>
+            <a href={replyLink(t, lead, sender, phone)} className={`block px-3 py-2 text-sm hover:bg-muted ${focus}`}>{t.label}</a>
           </li>
         ))}
       </ul>

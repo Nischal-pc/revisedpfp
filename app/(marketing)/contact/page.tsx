@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icon";
 import { company, services, cities, members } from "@/lib/site-data";
 import { ContactForm } from "@/components/contact-form";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Request Service or a Quote | ${company.name}`,
@@ -27,7 +28,9 @@ export const metadata: Metadata = {
 const serviceOptions = [...services.map((s) => s.name), "Not sure, help me work out what's due"];
 const cityOptions = cities.map((c) => `${c.name}, ${c.provinceCode}`);
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const { company, members } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <>
       <PageHero
