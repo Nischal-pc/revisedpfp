@@ -1,7 +1,8 @@
 import { streamText, tool, isStepCount, convertToModelMessages, createUIMessageStreamResponse, toUIMessageStream, type UIMessage } from "ai";
 import { google } from "@ai-sdk/google";
+import { after } from "next/server";
+import { recordChatTurn, validSessionId } from "@/lib/leads";
 import { z } from "zod";
-import { isEmail, sendServiceRequest } from "@/lib/contact";
 import { inspectionDue } from "@/lib/inspection-due";
 import { officeStatusLine } from "@/lib/office-hours";
 import { complianceChecklist } from "@/lib/compliance";
@@ -74,9 +75,17 @@ If a visitor sends a photo, say what the equipment appears to be and what servic
 If someone asks when an inspection is due, or mentions when a system was last inspected, ask which system and the month/year of the last inspection, then call checkInspectionDue (once per system). If they are reading a service page and say "this" or name no system, that page's system is the one they mean: say so and ask only for the last inspection date.
 Report ONLY the dates and statuses the tool returns; never calculate dates yourself. Mention that multi-year items assume that date is when that test was last done. Items without a date: just list them.
 If anything is overdue or due soon, offer to book it (the service-request flow below).
-If they want service, a quote or an inspection, offer to send the request for them right here. Collect, a few at a time: name, phone or email, city, building type, which systems, and anything urgent.
-Then repeat the details back in a short list and ask "Shall I send this?". Call submitServiceRequest ONLY after they clearly say yes. Never claim a request was sent unless the tool returned ok.
-After it is sent, say the local team will contact them within one business day (that is the promise; never give a specific time). If the tool fails, give the phone number and the /contact page.
+After checkInspectionDue, the chat shows a card under your answer where they can get an email 30 days before each inspection. Mention it in one short sentence; never ask for their email yourself.
+
+PRIVACY: never ask for, repeat or store the visitor's name, phone number, email or street address. Contact details are typed into a secure form card that goes straight to the office. If someone types them into the chat anyway, don't repeat them; tell them to use the form.
+
+If they want service, a quote or an inspection: ask (only if not already known) their city, building type and which systems, then call showRequestForm with what you know. Say one sentence like "Add your contact details in the form below and it goes straight to your local team." The form sends the request; you never send it and never claim it was sent. The team replies within one business day (that is the promise; never give a specific time).
+
+DEFICIENCIES: if someone pastes, or sends a photo of, an inspection report, deficiency list or fire marshal / fire department order, call sortDeficiencies once with every deficiency, each rewritten in plain words without names, addresses or account numbers. From a photo, use only items you can actually read.
+- urgency "impaired": the system can't do its job right now (impairment, out of service, closed or tampered valve, no water supply, failed panel, discharged system, pump won't start).
+- urgency "priority": must be fixed to pass or by the order's deadline and affects how the system works (failed devices, painted/corroded/obstructed heads, low pressure, failed batteries, failed emergency lights, missing or expired extinguishers, blocked exits).
+- urgency "routine": paperwork, tags, labels, signage, record-keeping, minor housekeeping.
+Then reply in 2-3 sentences: if any are impaired, tell them to call the 24/7 line ${company.emergencyPhone} now and that a fire watch may be required; say any deadline on their notice comes first; say the card below sorts them and has a button to request a repair quote. Never guess costs or promise a repair date.
 Write links ONLY as markdown [readable label](/path), with a relative path starting with "/" (never a domain), e.g. [Calgary service area](/service-areas/calgary). Site pages:
 - /services/{service slug}, /industries/{industry slug}, /service-areas/{city slug}, /news/{guide slug}
 - /services, /industries, /service-areas, /locations, /contact, /about, /careers, /news
@@ -85,10 +94,6 @@ Use plain text otherwise: no headings, bold or tables. Short "- " lists are fine
 
 SITE DATA (JSON):
 ${JSON.stringify({ company, services, members, companyFaqs, cities, industries, provinces, branches })}`;
-
-// Max chat-submitted requests per IP per window, so the bot can't be used to spam the office inbox.
-const leads = new Map<string, number[]>();
-const MAX_LEADS = 3;
 
 // shortcut: in-memory rate limit is per serverless instance; use Upstash/Redis if abused.
 const hits = new Map<string, number[]>();
@@ -107,8 +112,9 @@ export async function POST(req: Request) {
 
   let messages: UIMessage[];
   let page: unknown;
+  let sessionIdRaw: unknown;
   try {
-    ({ messages, page } = await req.json());
+    ({ messages, page, sessionId: sessionIdRaw } = await req.json());
     if (!Array.isArray(messages)) throw new Error();
   } catch {
     return Response.json({ error: "Invalid request" }, { status: 400 });
@@ -149,7 +155,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "That photo is too large. Try a smaller one." }, { status: 413 });
   }
   const textSize = JSON.stringify(messages.map((m) => (m.parts ?? []).filter((p) => !isImage(p)))).length;
-  if (textSize > 8000) {
+  if (textSize > 14000) { // room for a pasted deficiency list
     return Response.json({ error: "Message too long." }, { status: 413 });
   }
 
@@ -181,34 +187,109 @@ export async function POST(req: Request) {
         execute: async ({ serviceSlug, lastInspected }) =>
           inspectionDue(serviceSlug, lastInspected) ?? { error: "Could not read that date. Ask for the month and year, e.g. 2025-06." },
       }),
-      submitServiceRequest: tool({
-        description: "Email the visitor's confirmed service or quote request to the office. Only after they confirm the details.",
+      showRequestForm: tool({
+        description: "Show the secure service/quote request form in the chat, pre-filled with what you know. Never include personal contact details.",
         inputSchema: z.object({
-          name: z.string().min(1).max(100),
-          phone: z.string().max(40).optional(),
-          email: z.string().max(200).optional(),
-          city: z.string().max(80),
-          buildingType: z.string().max(150),
-          systems: z.array(z.string().max(80)).max(10),
-          details: z.string().max(2000).describe("Anything else: urgency, number of units, last inspection date"),
+          kind: z.enum(["service", "repair"]).describe("repair = quote to fix deficiencies from an inspection or order"),
+          city: z.string().max(80).optional(),
+          buildingType: z.string().max(150).optional(),
+          systems: z.array(z.string().max(80)).max(12).optional(),
+          notes: z.string().max(600).optional().describe("Non-personal notes: urgency, number of units, last inspection month"),
         }),
-        execute: async (r) => {
-          const phoneOk = (r.phone?.replace(/\D/g, "").length ?? 0) >= 7;
-          const email = r.email && isEmail(r.email) ? r.email : undefined;
-          if (!phoneOk && !email) return { ok: false, error: "Need a valid phone number or email." };
-          const sent = (leads.get(ip) ?? []).filter((t) => Date.now() - t < WINDOW_MS);
-          if (sent.length >= MAX_LEADS) return { ok: false, error: "Too many requests sent from this connection." };
-          const error = await sendServiceRequest({
-            name: r.name, phone: r.phone, email, city: r.city, services: r.systems,
-            message: `Building: ${r.buildingType}\n${r.details}`, source: "Chat assistant",
-          });
-          if (error) return { ok: false, error };
-          leads.set(ip, [...sent, Date.now()]);
-          return { ok: true };
+        execute: async () => ({ shown: true }),
+      }),
+      sortDeficiencies: tool({
+        description: "Sort the deficiencies from an inspection report or fire department order by urgency and match each to a system.",
+        inputSchema: z.object({
+          items: z
+            .array(
+              z.object({
+                item: z.string().max(300).describe("The deficiency in plain words, no names or addresses"),
+                system: z.enum(["other", ...services.map((s) => s.slug)] as [string, ...string[]]),
+                urgency: z.enum(["impaired", "priority", "routine"]),
+                why: z.string().max(160).describe("One short reason for the urgency"),
+              }),
+            )
+            .min(1)
+            .max(30),
+          deadline: z.string().max(60).optional().describe("Compliance deadline written on the notice, if any"),
+        }),
+        execute: async ({ items, deadline }) => {
+          const rank = { impaired: 0, priority: 1, routine: 2 } as const;
+          const sorted = [...items]
+            .sort((a, b) => rank[a.urgency] - rank[b.urgency])
+            .map((d) => {
+              const svc = services.find((s) => s.slug === d.system);
+              return { ...d, systemName: svc?.name ?? "Other", page: svc ? `/services/${svc.slug}` : undefined };
+            });
+          return {
+            items: sorted,
+            deadline,
+            counts: { impaired: sorted.filter((d) => d.urgency === "impaired").length, priority: sorted.filter((d) => d.urgency === "priority").length, routine: sorted.filter((d) => d.urgency === "routine").length },
+            emergencyPhone: company.emergencyPhone,
+          };
         },
       }),
     },
   });
 
+  // Log this exchange for the coordinators' Leads dashboard once the answer has finished streaming.
+  // after() keeps the work alive past the response on serverless; failures never reach the visitor.
+  const sessionId = validSessionId(sessionIdRaw);
+  if (sessionId) {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const userText = [
+      ...(lastUser?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])),
+      ...((lastUser?.parts ?? []).some(isImage) ? ["[sent a photo]"] : []),
+    ].join("\n");
+    after(async () => {
+      try {
+        const steps = await result.steps;
+        const { events, labels } = describeToolActivity(steps);
+        await recordChatTurn({
+          sessionId,
+          page: typeof page === "string" ? page : null,
+          userText,
+          assistantText: steps.map((st) => st.text).join("\n").trim(),
+          events,
+          labels,
+        });
+      } catch (err) {
+        console.error("Chat logging failed", err);
+      }
+    });
+  }
+
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
+}
+
+type StepLike = { toolResults?: ReadonlyArray<{ toolName: string; input?: unknown; output?: unknown }> };
+
+/** Turns the bot's tool use into readable lines for the transcript, plus labels coordinators can filter on. */
+function describeToolActivity(steps: ReadonlyArray<StepLike>) {
+  const events: string[] = [];
+  const labels: string[] = [];
+  for (const st of steps) {
+    for (const r of st.toolResults ?? []) {
+      const input = (r.input ?? {}) as Record<string, unknown>;
+      const output = (r.output ?? {}) as Record<string, unknown>;
+      if (r.toolName === "showRequestForm") {
+        events.push(`Showed the ${input.kind === "repair" ? "repair quote" : "service request"} form${input.city ? ` (${input.city})` : ""}`);
+        labels.push("asked-for-service");
+      } else if (r.toolName === "checkInspectionDue") {
+        const items = (output.items as { interval: string; nextDue?: string; status?: string }[] | undefined) ?? [];
+        const dated = items.filter((i) => i.nextDue).map((i) => `${i.interval} ${i.nextDue} (${i.status})`);
+        events.push(`Checked due dates for ${output.service ?? input.serviceSlug} from ${input.lastInspected}: ${dated.join(", ") || "no dated items"}`);
+        if (items.some((i) => i.status === "overdue" || i.status === "due soon")) labels.push("due-now");
+      } else if (r.toolName === "sortDeficiencies") {
+        const counts = (output.counts ?? {}) as { impaired?: number; priority?: number; routine?: number };
+        events.push(`Sorted deficiencies: ${counts.impaired ?? 0} out of service, ${counts.priority ?? 0} fix to pass, ${counts.routine ?? 0} routine${output.deadline ? `; deadline ${output.deadline}` : ""}`);
+        labels.push("deficiencies");
+        if ((counts.impaired ?? 0) > 0) labels.push("out-of-service");
+      } else if (r.toolName === "complianceChecklist") {
+        events.push(`Showed the compliance checklist for ${input.industrySlug}`);
+      }
+    }
+  }
+  return { events, labels };
 }

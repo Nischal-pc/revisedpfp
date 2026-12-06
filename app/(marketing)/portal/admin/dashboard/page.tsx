@@ -290,6 +290,22 @@ export default function AdminDashboardPage() {
 
 
 
+        {/* Customer leads from the website chat, reminders and contact page */}
+        <Link
+          href="/portal/admin/leads"
+          className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-primary bg-background p-5 transition-colors hover:bg-primary/5"
+        >
+          <div>
+            <div className="flex items-center gap-2 font-display text-xs uppercase tracking-wider text-primary">
+              <Icon icon={Users} size={16} />
+              Customer leads
+            </div>
+            <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Leads and chats</p>
+            <p className="text-sm text-muted-foreground">Every request, quote, reminder sign-up and chat from the website, in one place.</p>
+          </div>
+          <span className="bg-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary-foreground">Open leads</span>
+        </Link>
+
         {/* Management Control Link Cards */}
         <div className="grid gap-6 mb-10 md:grid-cols-2">
           {/* Job Postings Control Card */}

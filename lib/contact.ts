@@ -9,6 +9,8 @@ export type ServiceRequest = {
   services?: string[];
   message: string;
   source: "Contact form" | "Chat assistant";
+  /** Link to this lead in the admin Leads dashboard. */
+  dashboardUrl?: string;
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -31,7 +33,7 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
   }
 
   const member = servingMember(r.city);
-  const html = `<p><b>Source:</b> ${r.source}</p>
+  const html = `${r.dashboardUrl ? `<p><a href="${esc(r.dashboardUrl)}"><b>Open this lead in the dashboard</b></a></p>` : ""}<p><b>Source:</b> ${r.source}</p>
 <p><b>Serving member:</b> ${esc(member ?? "Not a listed city - route manually")}</p>
 <p><b>Name:</b> ${esc(r.name)}</p><p><b>Company:</b> ${esc(r.company ?? "")}</p>
 <p><b>Email:</b> ${esc(r.email ?? "")}</p><p><b>Phone:</b> ${esc(r.phone ?? "")}</p>

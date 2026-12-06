@@ -1,0 +1,158 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, Check, Sparkles } from "lucide-react";
+
+const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em]";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+/** Dates in the coordinator's own time zone (the server doesn't know it). */
+export function LocalTime({ iso, withDate = true }: { iso: string; withDate?: boolean }) {
+  const d = new Date(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  return (
+    <time dateTime={iso} suppressHydrationWarning>
+      {d.toLocaleString("en-CA", {
+        ...(withDate && !today ? { month: "short", day: "numeric" } : {}),
+        hour: "numeric",
+        minute: "2-digit",
+      })}
+      {today && withDate ? " today" : ""}
+    </time>
+  );
+}
+
+const STATUSES = [
+  { value: "new", label: "New" },
+  { value: "contacted", label: "Contacted" },
+  { value: "booked", label: "Booked" },
+  { value: "closed", label: "Closed" },
+] as const;
+
+/** Status, urgent flag and coordinator notes for one lead. */
+export function LeadActions({ id, status, urgent, notes }: { id: string; status: string; urgent: boolean; notes: string }) {
+  const router = useRouter();
+  const [cur, setCur] = useState({ status, urgent, notes });
+  const [draft, setDraft] = useState(notes);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(patch: Partial<typeof cur>, what: string) {
+    setSaving(what);
+    setError(null);
+    const res = await fetch(`/api/admin/leads/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(patch),
+    }).catch(() => null);
+    setSaving(null);
+    if (!res?.ok) {
+      setError("Couldn't save. Check your connection and try again.");
+      return;
+    }
+    setCur((c) => ({ ...c, ...patch }));
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className={`${meta} mb-2 text-muted-foreground`}>Status</p>
+        <div className="grid grid-cols-4 border border-border" role="radiogroup" aria-label="Lead status">
+          {STATUSES.map((s) => (
+            <button
+              key={s.value}
+              type="button"
+              role="radio"
+              aria-checked={cur.status === s.value}
+              disabled={saving !== null}
+              onClick={() => cur.status !== s.value && save({ status: s.value }, "status")}
+              className={`border-r border-border px-2 py-2 text-sm font-semibold last:border-r-0 transition-colors ${focus} ${
+                cur.status === s.value ? "bg-secondary text-secondary-foreground" : "bg-background text-foreground hover:bg-muted"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={cur.urgent}
+          disabled={saving !== null}
+          onChange={(e) => save({ urgent: e.target.checked }, "urgent")}
+          className="size-4 accent-primary"
+        />
+        <AlertTriangle className="size-4 text-primary" aria-hidden /> Urgent
+      </label>
+      <div>
+        <label htmlFor={`notes-${id}`} className={`${meta} mb-2 block text-muted-foreground`}>Coordinator notes</label>
+        <textarea
+          id={`notes-${id}`}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          rows={5}
+          placeholder="Called, left voicemail. Booked for the 14th with Prairie..."
+          className={`w-full rounded-sm border border-border bg-background px-3 py-2 text-sm ${focus}`}
+        />
+        <div className="mt-2 flex items-center gap-3">
+          <button
+            type="button"
+            disabled={saving !== null || draft === cur.notes}
+            onClick={() => save({ notes: draft }, "notes")}
+            className={`rounded-sm bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 ${focus}`}
+          >
+            {saving === "notes" ? "Saving…" : "Save notes"}
+          </button>
+          {draft === cur.notes && cur.notes && (
+            <span className="inline-flex items-center gap-1 text-xs text-success"><Check className="size-3.5" aria-hidden /> Saved</span>
+          )}
+        </div>
+      </div>
+      {error && <p className="text-sm text-primary" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** One Gemini call on demand: a short brief of the chat for whoever phones the customer. */
+export function SummaryButton({ chatId, summary }: { chatId: string; summary: string | null }) {
+  const [text, setText] = useState(summary);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/admin/chats/${chatId}/summary`, { method: "POST", credentials: "include" }).catch(() => null);
+    const data = (await res?.json().catch(() => ({}))) as { summary?: string; error?: string } | undefined;
+    setBusy(false);
+    if (res?.ok && data?.summary) setText(data.summary);
+    else setError(data?.error ?? "Summary unavailable right now.");
+  }
+
+  return (
+    <div className="border border-border bg-muted/40 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className={`${meta} text-muted-foreground`}>AI summary</p>
+        <button
+          type="button"
+          onClick={run}
+          disabled={busy}
+          className={`inline-flex items-center gap-1.5 rounded-sm border border-border bg-background px-2.5 py-1 text-xs font-semibold hover:border-foreground/40 disabled:opacity-60 ${focus}`}
+        >
+          <Sparkles className="size-3.5 text-primary" aria-hidden />
+          {busy ? "Summarizing…" : text ? "Refresh" : "Summarize with AI"}
+        </button>
+      </div>
+      {text ? (
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{text}</p>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">Uses your free Gemini allowance once. Emails and phone numbers are masked first.</p>
+      )}
+      {error && <p className="mt-2 text-xs text-primary" role="alert">{error}</p>}
+    </div>
+  );
+}

@@ -1033,3 +1033,11 @@
     }
   }
 }
+
+/* Chat cards (request form, reminder, deficiency list) fold up into place like the messages. */
+@media (prefers-reduced-motion: no-preference) {
+  .fx-chat-card {
+    transform-origin: 50% 0%;
+    animation: fx-chat-fold-in 520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+  }
+}
