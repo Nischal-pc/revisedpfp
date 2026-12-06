@@ -31,6 +31,70 @@ const STATUSES = [
   { value: "closed", label: "Closed" },
 ] as const;
 
+/** Who is working a lead: pick a person, or take it yourself. */
+export function AssignControl({ id, current, options, meId }: { id: string; current: string | null; options: { id: string; label: string }[]; meId: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState(current ?? "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function assign(to: string) {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    const res = await fetch(`/api/admin/leads/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ assignedTo: to || null }),
+    }).catch(() => null);
+    setBusy(false);
+    const data = await res?.json().catch(() => ({}));
+    if (!res?.ok) {
+      setError(data?.error ?? "Couldn't save. Check your connection and try again.");
+      return;
+    }
+    setValue(to);
+    // Say so plainly when the person was not emailed: otherwise it looks like they were told.
+    if (data.notified === "failed") setNote("Assigned. The email to them could not be sent, so tell them directly.");
+    else if (data.notified === "sent") setNote("Assigned. They have been emailed.");
+    router.refresh();
+  }
+
+  return (
+    <div>
+      <label htmlFor={`assign-${id}`} className={`${meta} mb-2 block text-muted-foreground`}>Assigned to</label>
+      <div className="flex flex-wrap gap-2">
+        <select
+          id={`assign-${id}`}
+          value={value}
+          disabled={busy}
+          onChange={(e) => assign(e.target.value)}
+          className={`min-h-9 min-w-0 flex-1 rounded-sm border border-border bg-background px-2 text-sm ${focus}`}
+        >
+          <option value="">Unassigned</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>{o.label}</option>
+          ))}
+        </select>
+        {value !== meId && options.some((o) => o.id === meId) && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => assign(meId)}
+            className={`min-h-9 border border-border bg-background px-3 text-xs font-semibold uppercase tracking-wider hover:border-foreground/40 disabled:opacity-50 ${focus}`}
+          >
+            Assign to me
+          </button>
+        )}
+      </div>
+      {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
+      {error && <p className="mt-2 text-xs text-primary">{error}</p>}
+    </div>
+  );
+}
+
 /** Status, urgent flag and coordinator notes for one lead. */
 export function LeadActions({ id, status, urgent, notes }: { id: string; status: string; urgent: boolean; notes: string }) {
   const router = useRouter();

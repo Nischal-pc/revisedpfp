@@ -1,7 +1,8 @@
 // Run: npx tsx scripts/check-lead-scope.mts
 //
-// A regression check for the part of the portal where a mistake shows one member company's
-// customers to another: the database migration, lead and chat scoping, and staff profiles.
+// A regression check for the parts of the portal where a mistake shows one member company's
+// customers to another or hands a lead to the wrong person: the database migration, lead and chat
+// scoping, staff profiles, and lead assignment (routing, rotation, on-call, first-contact stamp).
 // Runs against a throwaway local database file; it never touches Turso.
 //
 // `server-only` is a marker Next.js resolves at build time, so plain Node cannot find it. This
@@ -120,6 +121,86 @@ try {
     await removeStaff(coord.id);
     const gone = (await raw.execute({ sql: `SELECT 1 FROM staff_profiles WHERE user_id = ?`, args: [coord.id] })).rows.length;
     ok("removing someone also removes their profile", gone === 0);
+  }
+
+  // ---- 4. Assignment -------------------------------------------------------------------------
+  console.log("routing decisions (pure):");
+  const { chooseAssignee, nextInRotation, canWorkLead } = await import("../lib/assignment");
+  const E = (id: string, role: string, member: string | null, extra: Partial<{ onCall: boolean; lastAssignedAt: number; open: number }> = {}) =>
+    ({ id, name: id, email: `${id}@x.com`, role, memberSlug: member, onCall: false, lastAssignedAt: 0, open: 0, ...extra });
+  const team = [E("Admin", "admin", null), E("Anna", "coordinator", "pf-protection"), E("Ben", "coordinator", "pf-protection", { onCall: true }), E("Cleo", "coordinator", "valley-fire-and-safety"), E("Hq", "coordinator", null)];
+  const pick = (lead: { memberSlug: string | null; urgent: boolean }, t = team) => chooseAssignee(lead, t as any)?.id ?? null;
+  ok("a Winnipeg lead goes to a PF coordinator", ["Anna", "Ben"].includes(pick({ memberSlug: "pf-protection", urgent: false })!));
+  ok("an urgent lead goes to the on-call person in that company", pick({ memberSlug: "pf-protection", urgent: true }) === "Ben");
+  ok("an urgent lead with nobody on call locally goes to whoever is on call anywhere", pick({ memberSlug: "valley-fire-and-safety", urgent: true }) === "Ben");
+  ok("a non-urgent Calgary lead goes to the Valley coordinator, ignoring on-call", pick({ memberSlug: "valley-fire-and-safety", urgent: false }) === "Cleo");
+  ok("an unplaced lead goes to head office", pick({ memberSlug: null, urgent: false }) === "Hq");
+  ok("a company with no coordinators falls back to head office", pick({ memberSlug: "parkland-fire-protection", urgent: false }) === "Hq");
+  ok("admins are never auto-assigned", pick({ memberSlug: null, urgent: false }, [E("Admin", "admin", null)]) === null);
+  ok("with no coordinators at all it stays for head office to route", pick({ memberSlug: "pf-protection", urgent: false }, []) === null);
+  ok("rotation: whoever waited longest goes next", nextInRotation([E("Anna", "coordinator", null, { lastAssignedAt: 100 }), E("Ben", "coordinator", null, { lastAssignedAt: 50 })])?.id === "Ben");
+  ok("a tie goes to whoever holds fewer open leads", nextInRotation([E("Anna", "coordinator", null, { open: 3 }), E("Ben", "coordinator", null, { open: 1 })])?.id === "Ben");
+  ok("an admin or head-office coordinator may work any lead", canWorkLead(E("a", "admin", null), { memberSlug: "pf-protection" }) && canWorkLead(E("h", "coordinator", null), { memberSlug: "pf-protection" }));
+  ok("a scoped coordinator may not work another company's lead", !canWorkLead(E("c", "coordinator", "valley-fire-and-safety"), { memberSlug: "pf-protection" }));
+
+  console.log("end to end through createLead:");
+  await raw.execute(`DELETE FROM leads`);
+  const anna = await createStaff({ name: "Anna", email: "anna@example.com", password: pw, role: "coordinator", memberSlug: "pf-protection" });
+  const ben = await createStaff({ name: "Ben", email: "ben@example.com", password: pw, role: "coordinator", memberSlug: "pf-protection", onCall: true });
+  const cleo = await createStaff({ name: "Cleo", email: "cleo@example.com", password: pw, role: "coordinator", memberSlug: "valley-fire-and-safety" });
+  if (anna.ok && ben.ok && cleo.ok && hq.ok && admin.ok) {
+    const holder = async (id: string | null) => (await getLead(id!))?.assignedTo ?? null;
+    const w1 = await createLead({ kind: "service", name: "W1", phone: "306-555-0101", city: "Winnipeg" });
+    const w2 = await createLead({ kind: "service", name: "W2", phone: "306-555-0102", city: "Winnipeg" });
+    const w3 = await createLead({ kind: "service", name: "W3", phone: "306-555-0103", city: "Winnipeg" });
+    ok("Winnipeg leads take turns between the two PF coordinators", (await holder(w1)) === anna.id && (await holder(w2)) === ben.id && (await holder(w3)) === anna.id);
+    const urgent = await createLead({ kind: "repair", urgent: true, name: "Urgent", phone: "306-555-0104", city: "Winnipeg" });
+    ok("an urgent lead goes to the on-call coordinator, not the next in turn", (await holder(urgent)) === ben.id);
+    const cal2 = await createLead({ kind: "service", name: "C1", phone: "306-555-0105", city: "Calgary" });
+    ok("a Calgary lead goes to the Valley coordinator", (await holder(cal2)) === cleo.id);
+    const tor2 = await createLead({ kind: "service", name: "T1", phone: "306-555-0106", city: "Toronto" });
+    ok("an unplaced lead goes to the head-office coordinator", (await holder(tor2)) === hq.id);
+    const rem = await createLead({ kind: "reminder", name: "R1", email: "r@example.com", city: "Winnipeg" });
+    ok("a reminder sign-up is left unassigned", (await holder(rem)) === null);
+    ok("assigned_at is recorded", (await getLead(w1!))?.assignedAt instanceof Date);
+
+    console.log("manual assignment:");
+    const { assignLead } = await import("../lib/leads");
+    const bad = await assignLead(w1!, cleo.id, { id: admin.id, name: "Head Office" });
+    ok("cannot hand a Winnipeg lead to a Valley coordinator", !bad.ok);
+    ok("...and the lead stays with its holder", (await holder(w1)) === anna.id);
+    const good = await assignLead(w1!, ben.id, { id: admin.id, name: "Head Office" });
+    ok("can reassign within the company; email trouble does not undo it", good.ok && (await holder(w1)) === ben.id);
+    const selfAssign = await assignLead(w2!, ben.id, { id: ben.id, name: "Ben" });
+    ok("assigning to yourself sends no email", selfAssign.ok && selfAssign.notified === "none");
+    const toHq = await assignLead(w1!, hq.id, { id: admin.id, name: "Head Office" });
+    ok("head office can take any lead", toHq.ok && (await holder(w1)) === hq.id);
+    const unassign = await assignLead(w1!, null, { id: admin.id, name: "Head Office" });
+    ok("a lead can be taken back", unassign.ok && (await holder(w1)) === null);
+    const outside = await assignLead(w1!, ben.id, { id: cleo.id, name: "Cleo" }, valley);
+    ok("a coordinator cannot assign a lead outside their company", !outside.ok && (await holder(w1)) === null);
+    ok("an unknown assignee is rejected", !(await assignLead(w1!, "no-such-user", { id: admin.id, name: "Head Office" })).ok);
+
+    console.log("first contact:");
+    const fresh = await createLead({ kind: "service", name: "F1", phone: "306-555-0107", city: "Winnipeg" });
+    ok("starts with no first-contact time", (await getLead(fresh!))?.firstContactedAt == null);
+    await updateLead(fresh!, { notes: "just a note" });
+    ok("a note alone does not count as contact", (await getLead(fresh!))?.firstContactedAt == null);
+    await updateLead(fresh!, { status: "contacted" });
+    const stamped = (await getLead(fresh!))?.firstContactedAt;
+    ok("moving off 'new' stamps the first contact", stamped instanceof Date);
+    await new Promise((r) => setTimeout(r, 1100));
+    await updateLead(fresh!, { status: "booked" });
+    ok("later changes never overwrite it", (await getLead(fresh!))?.firstContactedAt?.getTime() === stamped?.getTime());
+
+    console.log("filters and counts:");
+    const { assignmentCounts } = await import("../lib/leads");
+    const mineIds = (await listLeads({ status: "all", assigned: ben.id }, all)).map((l) => l.name).sort().join();
+    // By now Ben holds exactly W2 and the urgent one: W1 passed through him, to head office, then back out.
+    ok("'my leads' returns exactly that person's leads", mineIds === "Urgent,W2");
+    ok("'unassigned' returns only unclaimed leads", (await listLeads({ status: "all", assigned: "unassigned" }, all)).every((l) => l.assignedTo === null));
+    const cnt = await assignmentCounts(all, ben.id);
+    ok("counts match the lists", cnt.mine === (await listLeads({ status: "open", assigned: ben.id }, all)).length && cnt.unassigned === (await listLeads({ status: "open", assigned: "unassigned" }, all)).length);
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

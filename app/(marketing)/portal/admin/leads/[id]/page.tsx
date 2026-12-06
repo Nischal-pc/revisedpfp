@@ -5,7 +5,8 @@ import { Mail, MessagesSquare, Phone } from "lucide-react";
 import { getChat, getLead } from "@/lib/leads";
 import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, Transcript, meta } from "@/components/admin/leads-view";
-import { LeadActions, LocalTime, SummaryButton } from "@/components/admin/leads-ui";
+import { AssignControl, LeadActions, LocalTime, SummaryButton } from "@/components/admin/leads-ui";
+import { canWorkLead, loadStaff } from "@/lib/assignment";
 
 export const metadata: Metadata = { title: "Lead", robots: { index: false } };
 
@@ -28,6 +29,12 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const lead = await getLead(id, scope);
   if (!lead) notFound();
   const chat = lead.sessionId ? await getChat(lead.sessionId, scope) : null;
+  // Only people who may work this lead are offered, so nobody can be handed a lead they cannot open.
+  // Names only: a coordinator does not need the admins' email addresses.
+  const staff = await loadStaff();
+  const options = staff
+    .filter((s) => canWorkLead(s, lead))
+    .map((s) => ({ id: s.id, label: `${s.name}${s.role === "admin" ? " (admin)" : ""}` }));
   const tel = lead.phone ? `tel:${lead.phone.replace(/[^\d+]/g, "")}` : null;
   const subject = encodeURIComponent(`Your ${KIND_LABEL[lead.kind].toLowerCase()} with Fire Protection Services Canada`);
 
@@ -76,7 +83,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             )}
           </section>
 
-          <section className="border border-border bg-background p-4">
+          <section className="space-y-5 border border-border bg-background p-4">
+            <AssignControl id={lead.id} current={lead.assignedTo} options={options} meId={ctx.id} />
             <LeadActions id={lead.id} status={lead.status} urgent={lead.urgent} notes={lead.notes ?? ""} />
           </section>
         </div>
