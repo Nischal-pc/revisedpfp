@@ -794,12 +794,6 @@
   from { opacity: 0; transform: perspective(600px) translate3d(0, 30px, -60px) rotateX(-80deg); }
   to { opacity: 1; transform: perspective(600px) translate3d(0, 0, 0) rotateX(0deg); }
 }
-/* Every ~7s the icon turns once on its axis, a quiet "I'm here" cue. */
-@keyframes fx-chat-icon-turn {
-  0%, 86% { transform: perspective(200px) rotateY(0deg); }
-  93% { transform: perspective(200px) rotateY(180deg) scale(1.1); }
-  100% { transform: perspective(200px) rotateY(360deg); }
-}
 @keyframes fx-chat-unfold {
   from {
     opacity: 0;
@@ -861,11 +855,6 @@
     /* backwards, not both: once it has landed, the hover tilt below can own `transform` */
     animation: fx-chat-launch 700ms cubic-bezier(0.16, 1, 0.3, 1) 600ms backwards;
   }
-  .fx-chat-icon {
-    display: inline-block;
-    animation: fx-chat-icon-turn 7s cubic-bezier(0.45, 0, 0.2, 1) 2s infinite;
-  }
-  .fx-chat-launcher:hover .fx-chat-icon { animation-play-state: paused; }
   /* Hover tilt now tracks the pointer (.fx-tilt, driven by components/fx-tilt.tsx) instead of
      snapping to one fixed angle, and carries a highlight that follows the cursor across the face. */
   .fx-chat-launcher[data-returning] {
@@ -1040,4 +1029,42 @@
     transform-origin: 50% 0%;
     animation: fx-chat-fold-in 520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
   }
+}
+
+
+/* ==========================================================================
+   Chat launcher mark: brand flame on a charcoal plate cut as a speech bubble.
+   Transform/opacity only; everything below is off under reduced motion.
+   ========================================================================== */
+.fx-chat-plate::after {
+  /* The bubble tail, bottom-left, in the plate's own colour */
+  content: "";
+  position: absolute;
+  left: 10px;
+  bottom: -9px;
+  width: 14px;
+  height: 10px;
+  background: var(--secondary);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+@keyframes fx-chat-flicker {
+  0%, 100% { transform: scale(1) translateY(0); filter: brightness(1); }
+  30% { transform: scale(1.06, 1.1) translateY(-1px); filter: brightness(1.15); }
+  55% { transform: scale(0.98, 1.03) translateY(0); filter: brightness(1.05); }
+  80% { transform: scale(1.04, 1.07) translateY(-1px); filter: brightness(1.12); }
+}
+@keyframes fx-chat-breathe {
+  0% { box-shadow: 0 0 0 0 oklch(0.75 0.17 155 / 0.6); }
+  70%, 100% { box-shadow: 0 0 0 7px oklch(0.75 0.17 155 / 0); }
+}
+@keyframes fx-chat-teaser-in {
+  from { opacity: 0; transform: perspective(700px) translate3d(0, 12px, -40px) rotateX(-30deg); }
+  to { opacity: 1; transform: none; }
+}
+.fx-chat-teaser { transform-origin: 90% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-chat-flame { transform-origin: 50% 85%; }
+  .fx-chat-launcher:hover .fx-chat-flame { animation: fx-chat-flicker 900ms ease-in-out infinite; }
+  .fx-chat-launcher[data-live] .fx-chat-led { animation: fx-chat-breathe 2.4s ease-out infinite; }
+  .fx-chat-teaser { animation: fx-chat-teaser-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 }
