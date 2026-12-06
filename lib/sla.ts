@@ -126,7 +126,7 @@ export function businessMinutes(from: Date, to: Date, provinces: Province[]): nu
 // ---- the state a lead is in --------------------------------------------------------------------
 
 export function formatWait(minutes: number) {
-  if (minutes < 1) return "under a minute";
+  if (minutes < 1) return "<1m";
   if (minutes < 60) return `${minutes}m`;
   const h = Math.floor(minutes / 60), m = minutes % 60;
   return m ? `${h}h ${m}m` : `${h}h`;

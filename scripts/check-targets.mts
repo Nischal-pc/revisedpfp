@@ -1,0 +1,18 @@
+import { DEFAULT_TARGETS, parseTargets, progress } from "../lib/targets";
+let failed = 0;
+const ok = (n: string, c: boolean, x = "") => { console.log(`  ${c ? "PASS" : "FAIL"} ${n}${c ? "" : " " + x}`); if (!c) failed++; };
+const t = { requests: 20, booked: 8, slaPct: 90 };
+const p = (a: object, e = 15, tot = 30) => progress(t, { requests: 0, booked: 0, slaPct: null, ...a }, e, tot);
+ok("on pace: 10 of 20 at half the month", p({ requests: 10 })[0].status === "on-pace");
+ok("slightly under pace is still on pace (80% rule)", p({ requests: 8 })[0].status === "on-pace");
+ok("well under pace is behind", p({ requests: 5 })[0].status === "behind");
+ok("target hit is ahead, bar capped at 100", p({ requests: 25 })[0].status === "ahead" && p({ requests: 25 })[0].pct === 100);
+ok("pace marker is the share of the month elapsed", p({})[0].pacePct === 50);
+ok("reply rate: at or above target is ahead", p({ slaPct: 92 })[2].status === "ahead");
+ok("reply rate: within 10 points is on pace, further is behind", p({ slaPct: 82 })[2].status === "on-pace" && p({ slaPct: 60 })[2].status === "behind");
+ok("no replies yet is no-data, not behind", p({})[2].status === "no-data" && p({})[2].actual === null);
+ok("valid targets parse and round", JSON.stringify(parseTargets({ requests: "25", booked: 10.4, slaPct: 95 })) === JSON.stringify({ requests: 25, booked: 10, slaPct: 95 }));
+ok("invalid targets are rejected", parseTargets({ requests: 0, booked: 1, slaPct: 90 }) === null && parseTargets({ requests: 5, booked: 1, slaPct: 150 }) === null && parseTargets(null) === null && parseTargets({ requests: "abc", booked: 1, slaPct: 90 }) === null);
+ok("defaults are valid", parseTargets(DEFAULT_TARGETS) !== null);
+console.log(failed ? `\ntargets: ${failed} failed` : "\ntargets: all checks passed");
+process.exit(failed ? 1 : 0);
