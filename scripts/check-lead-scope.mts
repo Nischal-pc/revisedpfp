@@ -229,6 +229,12 @@ try {
     const pfScoped = (await customerHistory((await getLead(h1!))!, { memberSlug: "pf-protection" })).map((l) => l.id);
     ok("a scoped viewer never sees the customer's leads at another company", !pfScoped.includes(h5!));
     ok("no email or phone means no history", (await customerHistory({ ...(await getLead(h4!))!, email: null, phone: null }, all)).length === 0);
+
+    console.log("delete:");
+    const { deleteLead } = await import("../lib/leads");
+    const dl = await createLead({ kind: "service", name: "Del", phone: "306-555-0301", city: "Winnipeg", sessionId: "sess-delete-test-0001" });
+    ok("a lead can be deleted", (await deleteLead(dl!)) === true && (await getLead(dl!)) === null);
+    ok("deleting twice reports not found", (await deleteLead(dl!)) === false);
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

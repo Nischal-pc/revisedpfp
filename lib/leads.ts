@@ -197,6 +197,22 @@ export async function customerHistory(lead: Lead, scope?: LeadScope) {
   );
 }
 
+/**
+ * Permanently delete a lead. Admin-only at the route. If it was the last lead from its chat, the
+ * chat is marked as having no lead so the normal retention cleanup can remove it later.
+ */
+export async function deleteLead(id: string) {
+  await ensureDatabaseReady();
+  const [lead] = await db.select().from(leads).where(eq(leads.id, id)).limit(1);
+  if (!lead) return false;
+  await db.delete(leads).where(eq(leads.id, id));
+  if (lead.sessionId) {
+    const [other] = await db.select({ id: leads.id }).from(leads).where(eq(leads.sessionId, lead.sessionId)).limit(1);
+    if (!other) await db.update(chatSessions).set({ hasLead: false }).where(eq(chatSessions.id, lead.sessionId));
+  }
+  return true;
+}
+
 export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean }, scope?: LeadScope) {
   await ensureDatabaseReady();
   const current = await getLead(id, scope);
