@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDown, ArrowRight, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, ThumbsDown, ThumbsUp, WifiOff, X } from "lucide-react";
 import { company } from "@/lib/site-data";
 import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
 import { CHAT_ASK_EVENT, CHAT_FINISH_EVENT, chatSessionId, clearChatSession, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
@@ -74,6 +74,55 @@ function useTeamOnline() {
 }
 
 const CHAT_STORE = "fpsc-chat";
+const RATED_STORE = "fpsc-chat-rated";
+
+/**
+ * "Was this helpful?" under the latest answer. One rating per answer (remembered for the visit), and
+ * a "not helpful" offers the two ways forward instead of a dead end. Ratings feed the owner's dashboard.
+ */
+function AnswerFeedback({ messageId, onRetry }: { messageId: string; onRetry: () => void }) {
+  const [rated, setRated] = useState<"up" | "down" | null>(null);
+  useEffect(() => {
+    try {
+      const all = JSON.parse(sessionStorage.getItem(RATED_STORE) ?? "{}") as Record<string, "up" | "down">;
+      setRated(all[messageId] ?? null);
+    } catch {
+      setRated(null);
+    }
+  }, [messageId]);
+
+  const rate = (v: "up" | "down") => {
+    setRated(v);
+    try {
+      const all = JSON.parse(sessionStorage.getItem(RATED_STORE) ?? "{}");
+      sessionStorage.setItem(RATED_STORE, JSON.stringify({ ...all, [messageId]: v }));
+    } catch {
+      // storage blocked: the rating still goes to the server
+    }
+    fetch("/api/chat/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: chatSessionId(), helpful: v === "up" }),
+    }).catch(() => {});
+  };
+
+  const btn = `grid size-8 place-items-center rounded-sm border border-border text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground pointer-coarse:size-10 ${focus}`;
+  if (rated === "up") return <p className="text-xs text-muted-foreground" role="status">Thanks for the feedback.</p>;
+  if (rated === "down")
+    return (
+      <p className="text-xs text-muted-foreground" role="status">
+        Sorry that missed. <button type="button" onClick={onRetry} className="font-semibold text-foreground underline underline-offset-2">Try a different answer</button> or call{" "}
+        <a href={company.phoneHref} className="font-semibold text-foreground underline underline-offset-2">{company.phone}</a>.
+      </p>
+    );
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span>Was this helpful?</span>
+      <button type="button" aria-label="Yes, helpful" onClick={() => rate("up")} className={btn}><ThumbsUp className="size-3.5" /></button>
+      <button type="button" aria-label="No, not helpful" onClick={() => rate("down")} className={btn}><ThumbsDown className="size-3.5" /></button>
+    </div>
+  );
+}
 
 const meta = "font-display text-xs uppercase tracking-[0.2em]";
 // One exponential ease-out for every transition in the widget.
@@ -171,6 +220,11 @@ export function ChatWidget() {
       // storage blocked: nothing to remove
     }
     clearChatSession();
+    try {
+      sessionStorage.removeItem(RATED_STORE);
+    } catch {
+      // storage blocked
+    }
     restoredCount.current = 0;
     setInput("");
     clearPhoto();
@@ -433,6 +487,7 @@ export function ChatWidget() {
             ))}
           </div>
         )}
+        {showFollowUps && <AnswerFeedback messageId={messages[messages.length - 1].id} onRetry={() => regenerate()} />}
         {showFollowUps && (
           <div className="fx-chat-seq flex flex-wrap gap-2 pt-1">
             {FOLLOW_UPS.map((q, qi) => (

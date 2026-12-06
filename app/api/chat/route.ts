@@ -1,7 +1,7 @@
 import { streamText, tool, isStepCount, convertToModelMessages, createUIMessageStreamResponse, toUIMessageStream, type UIMessage } from "ai";
 import { google } from "@ai-sdk/google";
 import { after } from "next/server";
-import { recordChatTurn, validSessionId } from "@/lib/leads";
+import { recordChatTurn, validSessionId, redact, UNANSWERED_PREFIX } from "@/lib/leads";
 import { z } from "zod";
 import { inspectionDue } from "@/lib/inspection-due";
 import { officeStatusLine } from "@/lib/office-hours";
@@ -54,7 +54,7 @@ function pageLabel(path: unknown): string | null {
 }
 
 const SYSTEM = `You are the website assistant for ${company.name} (${company.shortName}).
-Answer ONLY from the site data below. If the answer isn't there, say you don't know and point the visitor to ${company.phone} or ${company.email}.
+Answer ONLY from the site data below. If the answer isn't there, call noteUnanswered once with a short topic, then say you don't know and point the visitor to ${company.phone} or ${company.email}.
 Never invent prices, dates, certifications or availability. Keep answers short (2-4 sentences) and friendly.
 If someone describes a fire happening now, tell them to call 911 immediately.
 For impaired or out-of-service systems: ${company.emergencyNote} (${company.emergencyPhone}).
@@ -173,6 +173,13 @@ export async function POST(req: Request) {
     maxOutputTokens: 700, // room for a full compliance checklist
     stopWhen: isStepCount(5), // up to a couple of tool calls, then the reply
     tools: {
+      noteUnanswered: tool({
+        description: "Record that the site data could not answer the visitor's question, so the team can add the answer. Call once, then tell the visitor you don't know.",
+        inputSchema: z.object({
+          topic: z.string().min(3).max(80).describe("What they asked about, in 2-6 plain words, e.g. 'pricing for annual inspection'. Never names, addresses, phone numbers or emails."),
+        }),
+        execute: async () => ({ noted: true }),
+      }),
       complianceChecklist: tool({
         description: "List every fire protection system recommended for an industry, with inspection schedules and owner checks.",
         inputSchema: z.object({ industrySlug: z.enum(industries.map((i) => i.slug) as [string, ...string[]]) }),
@@ -286,6 +293,13 @@ function describeToolActivity(steps: ReadonlyArray<StepLike>) {
         events.push(`Sorted deficiencies: ${counts.impaired ?? 0} out of service, ${counts.priority ?? 0} fix to pass, ${counts.routine ?? 0} routine${output.deadline ? `; deadline ${output.deadline}` : ""}`);
         labels.push("deficiencies");
         if ((counts.impaired ?? 0) > 0) labels.push("out-of-service");
+      } else if (r.toolName === "noteUnanswered") {
+        // The model is told to keep personal details out; redact anyway in case it does not.
+        const topic = redact(String(input.topic ?? "")).replace(/\s+/g, " ").trim().slice(0, 80);
+        if (topic) {
+          events.push(`${UNANSWERED_PREFIX}${topic}`);
+          labels.push("unanswered");
+        }
       } else if (r.toolName === "complianceChecklist") {
         events.push(`Showed the compliance checklist for ${input.industrySlug}`);
       }

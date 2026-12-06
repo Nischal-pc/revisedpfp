@@ -252,3 +252,31 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
   };
 }
 export type Metrics = ReturnType<typeof buildMetrics>;
+
+/**
+ * How well the chat is doing, from its event log: answer ratings and the questions it had to say
+ * "I don't know" to. The unanswered list is the to-do list for improving the site and the bot.
+ * Topics are grouped case-insensitively; the first spelling seen is the one shown.
+ */
+export function chatQuality(events: { text: string; sessionId: string }[]) {
+  const helpful = events.filter((e) => e.text === "Rated an answer helpful").length;
+  const unhelpful = events.filter((e) => e.text === "Rated an answer not helpful").length;
+  const gaps = events.filter((e) => e.text.startsWith("Couldn't answer: "));
+  const byTopic = new Map<string, { label: string; n: number }>();
+  for (const g of gaps) {
+    const label = g.text.slice("Couldn't answer: ".length).trim();
+    const key = label.toLowerCase();
+    if (!key) continue;
+    const row = byTopic.get(key) ?? { label, n: 0 };
+    row.n++;
+    byTopic.set(key, row);
+  }
+  return {
+    rated: helpful + unhelpful,
+    helpfulPct: helpful + unhelpful ? Math.round((helpful / (helpful + unhelpful)) * 100) : null,
+    unhelpful,
+    unansweredChats: new Set(gaps.map((g) => g.sessionId)).size,
+    unanswered: [...byTopic.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).slice(0, 8),
+  };
+}
+export type ChatQuality = ReturnType<typeof chatQuality>;

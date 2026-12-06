@@ -1,4 +1,4 @@
-import { buildMetrics } from "../lib/metrics";
+import { buildMetrics, chatQuality } from "../lib/metrics";
 let failed = 0;
 const ok = (n: string, c: boolean, x = "") => { console.log(`  ${c ? "PASS" : "FAIL"} ${n}${c ? "" : " " + x}`); if (!c) failed++; };
 const now = new Date("2026-12-09T18:00:00Z"); // Wednesday
@@ -86,6 +86,17 @@ ok("at risk = overdue, gone quiet or over a week old, never more than the pipeli
 ok("speed buckets: fast replies booked, slow one lost", mv.speed[0].leads === 2 && mv.speed[0].bookedPct === 100 && mv.speed[1].leads === 1 && mv.speed[3].leads === 1 && mv.speed[3].bookedPct === 0, JSON.stringify(mv.speed));
 const noVal = buildMetrics([L({ status: "booked" }), L({})], [], now, 30);
 ok("without job values the money is unknown, not zero", noVal.money.pipelineCents === null && noVal.money.atRiskCents === null && noVal.money.atRiskCount === 1);
+
+console.log("chat quality:");
+const cq = chatQuality([
+  { sessionId: "a", text: "Rated an answer helpful" }, { sessionId: "a", text: "Rated an answer helpful" }, { sessionId: "b", text: "Rated an answer not helpful" },
+  { sessionId: "b", text: "Couldn't answer: Pricing for annual inspection" }, { sessionId: "c", text: "Couldn't answer: pricing for annual inspection" },
+  { sessionId: "c", text: "Couldn't answer: kitchen hood cleaning" }, { sessionId: "c", text: "Showed the service request form" },
+]);
+ok("helpful rate from ratings", cq.rated === 3 && cq.helpfulPct === 67 && cq.unhelpful === 1);
+ok("unanswered topics grouped regardless of case, most asked first", cq.unanswered[0].label === "Pricing for annual inspection" && cq.unanswered[0].n === 2 && cq.unanswered.length === 2);
+ok("counts chats, not questions", cq.unansweredChats === 2);
+ok("no ratings is n/a, not 0%", chatQuality([]).helpfulPct === null);
 const empty = buildMetrics([], [], now, 30);
 ok("empty data does not divide by zero", empty.demand.afterHoursPct === null && empty.demand.chatToRequestPct === null && empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
 console.log(failed ? `\nmetrics: ${failed} failed` : "\nmetrics: all checks passed");
