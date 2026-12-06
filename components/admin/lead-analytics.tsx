@@ -213,6 +213,77 @@ function MonthlyTargets() {
   );
 }
 
+/** Booked rate by how fast the first reply came. The single chart that changes how a team works. */
+function SpeedPays({ rows }: { rows: Metrics["speed"] }) {
+  const W = 420, H = 190, pad = { l: 8, r: 8, t: 22, b: 40 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, bw = iw / rows.length;
+  // Scale to the data (with headroom) so a 35% vs 0% gap reads at a glance; labels carry the exact values.
+  const top = Math.max(10, ...rows.map((r) => r.bookedPct ?? 0)) * 1.15;
+  const first = rows.find((r) => r.bookedPct !== null), last = [...rows].reverse().find((r) => r.bookedPct !== null);
+  const insight = first && last && first !== last && first.bookedPct! > last.bookedPct!
+    ? `Leads answered ${first.label.toLowerCase()} book ${first.bookedPct}% of the time, against ${last.bookedPct}% when the reply comes ${last.label.toLowerCase()}.`
+    : rows.some((r) => r.leads) ? "Keep recording first contact; the pattern shows once there are a few more leads in each group." : null;
+  return (
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Booked rate by reply speed: ${rows.map((r) => `${r.label} ${r.bookedPct ?? "no data"}${r.bookedPct !== null ? "%" : ""}`).join(", ")}`}>
+        <line x1={pad.l} x2={W - pad.r} y1={pad.t + ih} y2={pad.t + ih} className="stroke-border" />
+        {rows.map((r, i) => {
+          const h = r.bookedPct === null ? 0 : (r.bookedPct / top) * ih;
+          const x = pad.l + bw * i + bw * 0.18, w = bw * 0.64;
+          return (
+            <g key={r.label}>
+              <rect x={x} y={pad.t + ih - h} width={w} height={h} className={i === 0 ? "fill-success" : "fill-foreground/60"} />
+              <text x={x + w / 2} y={pad.t + ih - h - 6} textAnchor="middle" className="fill-foreground text-sm font-semibold">{r.bookedPct === null ? "n/a" : `${r.bookedPct}%`}</text>
+              <text x={x + w / 2} y={H - 22} textAnchor="middle" className="fill-muted-foreground text-xs">{r.label}</text>
+              <text x={x + w / 2} y={H - 8} textAnchor="middle" className="fill-muted-foreground text-xs">{r.leads} lead{r.leads === 1 ? "" : "s"}</text>
+            </g>
+          );
+        })}
+      </svg>
+      {insight && <p className="mt-2 text-sm text-foreground">{insight}</p>}
+    </>
+  );
+}
+
+/** What the open pipeline is worth, and how much of it is going cold. */
+function Money({ m }: { m: Metrics }) {
+  const mo = m.money;
+  const known = mo.avgJobCents !== null;
+  return (
+    <div className="flex flex-col border border-border bg-background p-4">
+      <p className={`${meta} mb-3`}>Your open pipeline</p>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <p className="text-xs text-muted-foreground">Expected from open leads</p>
+          <p className="mt-1 font-display text-3xl font-bold tabular-nums text-success">{mo.pipelineCents !== null ? money(mo.pipelineCents) : "n/a"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{known && mo.winRatePct !== null ? `${mo.openCount} open × ${money(mo.avgJobCents!)} avg job × ${mo.winRatePct}% win rate` : `${mo.openCount} open leads`}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Of which going cold</p>
+          <p className={`mt-1 font-display text-3xl font-bold tabular-nums ${mo.atRiskCount ? "text-primary" : "text-foreground"}`}>{mo.atRiskCents !== null ? money(mo.atRiskCents) : String(mo.atRiskCount)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{mo.atRiskCount} lead{mo.atRiskCount === 1 ? "" : "s"} overdue, gone quiet or over a week old</p>
+        </div>
+      </div>
+      {mo.openCount > 0 && (
+        <div className="mt-5">
+          <div className="flex h-3 w-full overflow-hidden bg-muted" role="img" aria-label={`${mo.openCount - mo.atRiskCount} open leads healthy, ${mo.atRiskCount} going cold`}>
+            <div className="h-3 bg-success" style={{ width: `${((mo.openCount - mo.atRiskCount) / mo.openCount) * 100}%` }} />
+            <div className="h-3 bg-primary" style={{ width: `${(mo.atRiskCount / mo.openCount) * 100}%` }} />
+          </div>
+          <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
+            <span><span className="text-success">■</span> {mo.openCount - mo.atRiskCount} on track</span>
+            <span><span className="text-primary">■</span> {mo.atRiskCount} going cold</span>
+          </div>
+        </div>
+      )}
+      {mo.atRiskCount > 0 && (
+        <Link href="/portal/admin/leads?status=open" className="mt-4 inline-flex w-fit items-center gap-1 bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">Work the cold leads →</Link>
+      )}
+      {!known && <p className="mt-4 text-xs text-muted-foreground">Enter a job value on booked leads to see these in dollars. Until then this shows lead counts.</p>}
+    </div>
+  );
+}
+
 export function LeadAnalytics() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const [m, setM] = useState<Metrics | null>(null);
@@ -251,6 +322,13 @@ export function LeadAnalytics() {
               <Attention n={m.attention.unassigned} label="Unassigned" hint="Open leads with nobody on them" href="/portal/admin/leads?status=open&assigned=unassigned" />
               <Attention n={m.attention.urgentOpen} label="Urgent open" hint="Out-of-service systems not yet closed" href="/portal/admin/leads?status=open" />
               <Attention n={m.attention.stale} label="Gone quiet" hint="Contacted, untouched for 3+ days" href="/portal/admin/leads?status=contacted" />
+            </div>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Money m={m} />
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-2`}>Speed pays: booked rate by first reply</p>
+              <SpeedPays rows={m.speed} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
