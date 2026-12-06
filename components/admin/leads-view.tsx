@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Bot, CircleDot, User } from "lucide-react";
 import type { ChatMessage, Lead } from "@/lib/db/schema";
-import { LocalTime } from "@/components/admin/leads-ui";
+import { LocalTime, SignOutButton } from "@/components/admin/leads-ui";
+import { getRole, getSession } from "@/lib/auth/server";
 
 export const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em]";
 
@@ -26,20 +27,43 @@ export const LABEL_TEXT: Record<string, string> = {
   "asked-for-service": "Asked for service",
 };
 
-export function AdminShell({ title, back, children, actions }: { title: string; back?: { href: string; label: string }; children: React.ReactNode; actions?: React.ReactNode }) {
+const ROLE_NAME: Record<string, string> = { admin: "Admin", coordinator: "Coordinator" };
+
+export async function AdminShell({ title, back, children, actions }: { title: string; back?: { href: string; label: string }; children: React.ReactNode; actions?: React.ReactNode }) {
+  const [session, role] = await Promise.all([getSession(), getRole()]);
+  const who = session?.user;
+  // The Dashboard is admin-only and sends a coordinator straight back here, so offering the link
+  // would be a button that appears to do nothing.
+  const showBack = back && !(role !== "admin" && back.href.startsWith("/portal/admin/dashboard"));
   return (
     <div data-fx-off className="min-h-screen bg-muted/30 pb-16">
-      <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      {/* This page renders inside the public site layout, whose header is already pinned at the top
+          (68px + 1px border). Pinning this bar to top-0 too would sit it on top of the public one,
+          so it sticks just below and one layer lower. */}
+      <header className="sticky top-[69px] z-30 border-b border-border bg-background">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            {back && (
+            {showBack && back && (
               <Link href={back.href} className="mb-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-3.5" aria-hidden /> {back.label}
               </Link>
             )}
             <h1 className="truncate font-display text-lg font-bold uppercase tracking-wider text-foreground">{title}</h1>
           </div>
-          {actions}
+          <div className="flex flex-wrap items-center gap-3">
+            {actions}
+            {who && (
+              <div className="flex items-center gap-3 border-l border-border pl-3">
+                <p className="min-w-0 text-right text-xs leading-tight">
+                  <span className="block truncate font-semibold text-foreground">{who.name || who.email}</span>
+                  <span className="block truncate text-muted-foreground">
+                    {role ? `${ROLE_NAME[role] ?? role} · ` : ""}{who.email}
+                  </span>
+                </p>
+                <SignOutButton />
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">{children}</main>
