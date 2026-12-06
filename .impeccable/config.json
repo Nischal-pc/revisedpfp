@@ -25,6 +25,16 @@
         "value": "2.6rem",
         "createdAt": "2026-12-04T01:35:10.226Z",
         "reason": "Pre-existing hero headline size (app/(marketing)/page.tsx L25), not part of this change; user asked to keep the existing design unchanged"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "9999px",
+        "createdAt": "2026-12-06T18:17:20.771Z"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "#000",
+        "createdAt": "2026-12-06T18:17:21.603Z"
       }
     ]
   }

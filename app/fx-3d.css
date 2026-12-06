@@ -1039,22 +1039,34 @@
    bubble -> chevron as the close control. Transform/opacity only; motion off under reduced motion.
    ========================================================================== */
 .fx-chat-round {
-  /* Lit from the top-left, mixed from the brand red itself so it stays on the palette */
-  background: radial-gradient(120% 120% at 30% 20%, color-mix(in oklch, var(--primary), white 18%) 0%, var(--primary) 55%, color-mix(in oklch, var(--primary), black 14%) 100%);
+  /* Ember: charcoal lit from the top-left, with a red-to-amber ring (::before) and a warm glow.
+     Dark so it never competes with the site's red "Request service" buttons; the ring says fire. */
+  background: radial-gradient(120% 120% at 30% 20%, color-mix(in oklch, var(--secondary), white 14%) 0%, var(--secondary) 60%);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.28),
-    0 0 0 1.5px oklch(1 0 0 / 0.75),
-    0 2px 4px oklch(0.2 0.02 260 / 0.25),
-    0 14px 32px -8px oklch(0.5 0.205 27 / 0.55);
+    inset 0 1px 0 oklch(1 0 0 / 0.14),
+    0 2px 4px oklch(0.2 0.02 260 / 0.3),
+    0 14px 32px -8px color-mix(in oklch, var(--primary), transparent 45%);
   transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease;
+}
+.fx-chat-round::before {
+  /* The ember ring: brand red into spark amber, masked to a 2.5px band around the edge */
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  padding: 2.5px;
+  background: conic-gradient(from 210deg, var(--primary), var(--spark-core), var(--primary), color-mix(in oklch, var(--primary), black 20%), var(--primary));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
 }
 .fx-chat-round:hover {
   transform: translateY(-2px) scale(1.04);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.3),
-    0 0 0 1.5px oklch(1 0 0 / 0.85),
-    0 3px 6px oklch(0.2 0.02 260 / 0.25),
-    0 20px 40px -10px oklch(0.5 0.205 27 / 0.65);
+    inset 0 1px 0 oklch(1 0 0 / 0.16),
+    0 3px 6px oklch(0.2 0.02 260 / 0.3),
+    0 20px 40px -10px color-mix(in oklch, var(--primary), transparent 30%);
 }
 .fx-chat-round:active { transform: scale(0.95); }
 .fx-chat-glyph-chat, .fx-chat-glyph-close { transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease; }
@@ -1104,4 +1116,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .fx-chat-teaser-msg { animation: fx-chat-fade 260ms ease both; }
   .fx-chat-chip { animation: fx-chat-chip-in 380ms cubic-bezier(0.16, 1, 0.3, 1) calc(120ms + var(--i) * 90ms) both; }
+}
+
+/* The ember ring turns slowly while hovered, then rests. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fx-chat-ember-spin { to { transform: rotate(360deg); } }
+  .fx-chat-round::before { animation: fx-chat-ember-spin 6s linear infinite; animation-play-state: paused; }
+  .fx-chat-round:hover::before { animation-play-state: running; }
 }

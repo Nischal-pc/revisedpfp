@@ -485,8 +485,9 @@ export function ChatWidget() {
           </span>
         )}
         <span className="fx-chat-face absolute inset-0 grid place-items-center rounded-full">
-          {/* Closed: a solid white bubble with three red "typing" dots. Open: a chevron to fold it away. */}
+          {/* Closed: the chosen face. Open: a chevron to fold the chat away. */}
           <span className="fx-chat-glyph-chat relative grid place-items-center">
+            {/* Ember: a white bubble with red typing dots on charcoal, inside a red-to-amber ember ring */}
             <MessageCircle className="size-[1.85rem]" fill="currentColor" strokeWidth={1.5} aria-hidden />
             <span className="absolute inset-0 flex items-center justify-center gap-[3px] pb-[1px]" aria-hidden>
               {[0, 1, 2].map((i) => <span key={i} className="fx-chat-typing-dot size-[4px] rounded-full bg-primary" style={{ "--d": `${i * 120}ms` } as React.CSSProperties} />)}
@@ -494,7 +495,7 @@ export function ChatWidget() {
           </span>
           <ChevronDown className="fx-chat-glyph-close absolute size-7" strokeWidth={2.25} aria-hidden />
         </span>
-        {teaser && !open && <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-secondary text-[11px] font-bold leading-none text-secondary-foreground ring-2 ring-white" aria-hidden>1</span>}
+        {teaser && !open && <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-primary text-[11px] font-bold leading-none text-primary-foreground ring-2 ring-white" aria-hidden>1</span>}
         {/* Only shown when someone is in: a grey "away" dot reads as a fault, not a status */}
         {live && <span className="fx-chat-led absolute bottom-0.5 right-0.5 size-3.5 rounded-full bg-success-signal ring-2 ring-white" aria-hidden />}
       </button>
