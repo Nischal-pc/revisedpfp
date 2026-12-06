@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, LogOut, Sparkles } from "lucide-react";
+import { signOut } from "@/lib/auth/client";
 
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em]";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -154,5 +155,32 @@ export function SummaryButton({ chatId, summary }: { chatId: string; summary: st
       )}
       {error && <p className="mt-2 text-xs text-primary" role="alert">{error}</p>}
     </div>
+  );
+}
+
+/** Sign out of the portal and land on the sign-in page, the same way the dashboard does. */
+export function SignOutButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const go = () => {
+    router.push("/portal/admin/signin");
+    router.refresh();
+  };
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await signOut({ fetchOptions: { onSuccess: go } });
+        } catch {
+          go();
+        }
+      }}
+      className={`inline-flex min-h-9 items-center gap-1.5 border border-border bg-background px-2.5 text-xs font-semibold uppercase tracking-wider text-foreground transition-colors hover:border-foreground/40 disabled:opacity-50 ${focus}`}
+    >
+      <LogOut className="size-3.5" aria-hidden /> Sign out
+    </button>
   );
 }

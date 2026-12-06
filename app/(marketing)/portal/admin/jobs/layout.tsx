@@ -1,20 +1,9 @@
-import { redirect } from "next/navigation";
-import { isAdmin } from "@/lib/auth/server";
+import { requireAdminPage } from "@/lib/auth/server";
 
-// Guards all /portal/admin/jobs/** routes. The sign-in page lives outside
-// this folder, so it stays reachable by unauthenticated users.
+// Guards all /portal/admin/jobs/** routes. Admin only; coordinators are sent to the leads inbox.
 export const dynamic = "force-dynamic";
 
-export default async function JobsLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const admin = await isAdmin();
-
-  if (!admin) {
-    redirect("/portal/admin/signin");
-  }
-
+export default async function JobsLayout({ children }: { children: React.ReactNode }) {
+  await requireAdminPage();
   return <>{children}</>;
 }

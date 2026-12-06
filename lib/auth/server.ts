@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/config";
 
 /**
@@ -89,6 +90,24 @@ export async function getRole(): Promise<string | null> {
 export async function isStaff() {
   const role = await getRole();
   return role === "admin" || role === "coordinator";
+}
+
+/**
+ * Guard for the layout of an admin-only section.
+ *
+ * Next.js does not re-run a parent layout when you navigate between pages inside it, so a check that
+ * lives only in app/.../portal/admin/layout.tsx is skipped on every soft navigation (sign-in ->
+ * dashboard, or a link click). Each section calls this from its own layout instead: a section's
+ * layout runs whenever that section is entered, however the visitor got there.
+ *
+ * A coordinator is sent to the one place they can work, not back to sign-in, which would look like
+ * their password had failed.
+ */
+export async function requireAdminPage(): Promise<void> {
+  const role = await getRole();
+  if (role === "admin") return;
+  if (role === "coordinator") redirect("/portal/admin/leads");
+  redirect("/portal/admin/signin");
 }
 
 /** 401 for Route Handlers that any staff member may call. */
