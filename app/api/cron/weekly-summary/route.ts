@@ -1,3 +1,4 @@
+import { cronAuthorized } from "@/lib/cron-auth";
 import { getMetrics } from "@/lib/metrics-data";
 import { weeklySummary } from "@/lib/weekly-summary";
 import { officeEmail, sendEmail } from "@/lib/email";
@@ -6,8 +7,7 @@ import { officeEmail, sendEmail } from "@/lib/email";
 // Goes to WEEKLY_SUMMARY_TO if set, otherwise the office address. Same CRON_SECRET guard as the
 // reminder job. ?dry=1 returns the summary instead of sending, for checking the wording.
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!cronAuthorized(req)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

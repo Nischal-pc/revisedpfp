@@ -34,7 +34,32 @@ const legacyRedirects = [
   ["/fire-extinguisher-inspection-intervals", "/news/fire-extinguisher-inspection-intervals"],
 ];
 
+// Sent on every response. Kept to headers that cannot break the site:
+// - frame-ancestors / X-Frame-Options: nobody can load our pages inside their frame, which is how a
+//   signed-in admin gets tricked into clicking "delete" or "make admin" (clickjacking).
+// - HSTS: browsers only ever use HTTPS for the domain after the first visit.
+// - nosniff, Referrer-Policy, Permissions-Policy: standard hardening; the site needs none of those APIs.
+// A full script Content-Security-Policy needs per-request nonces for Next.js's inline scripts; that is
+// the next step, done separately so it can be tested page by page.
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+];
+
 const nextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Staff screens and their APIs hold customer contact details: never cache them anywhere.
+      { source: "/portal/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/api/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+    ];
+  },
   // Dev only: let phones/other PCs on the local network load the dev server's JS (else the page is dead, chat included).
   allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '172.*.*.*', '*.local'],
   async redirects() {

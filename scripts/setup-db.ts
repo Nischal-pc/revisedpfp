@@ -3,7 +3,7 @@
  * Drops all existing tables and recreates them for the new SQLite schema.
  * Run with: npx tsx scripts/setup-db.ts
  */
-import "dotenv/config";
+import "./load-env";
 import { createClient } from "@libsql/client";
 
 const client = createClient({

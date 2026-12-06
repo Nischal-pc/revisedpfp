@@ -18,7 +18,7 @@ export async function generateMetadata({
   const { id } = await params;
   const job = await getJobById(id);
 
-  if (!job) {
+  if (!job || job.status !== "active") {
     return {
       title: `Position not found | ${company.name}`,
     };

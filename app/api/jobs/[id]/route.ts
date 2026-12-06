@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getJobById, updateJob, deleteJob } from "@/lib/jobs/storage";
 import { jobInputSchema } from "@/lib/db/schema";
-import { requireAdminOr401 } from "@/lib/auth/server";
+import { isAdmin, requireAdminOr401 } from "@/lib/auth/server";
 
 interface Params {
   id: string;
@@ -28,7 +28,8 @@ export async function GET(
 
     const job = await getJobById(id);
 
-    if (!job) {
+    // Drafts and closed postings are for admins only, as the blog API already does for draft posts.
+    if (!job || (job.status !== "active" && !(await isAdmin()))) {
       return NextResponse.json(
         { error: "Job not found", success: false },
         { status: 404 },

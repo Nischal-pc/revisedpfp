@@ -77,6 +77,15 @@ export const verification = sqliteTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
+// Login attempt counters, kept in the database so the limit holds across every server instance
+// (in-memory counters reset per instance on serverless hosting). Used by better-auth's rateLimit.
+export const rateLimit = sqliteTable("rate_limit", {
+  id: text("id").primaryKey().notNull().$defaultFn(() => createId()),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: integer("last_request").notNull(),
+});
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

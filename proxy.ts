@@ -37,10 +37,12 @@ export async function proxy(request: NextRequest) {
   // alone looped forever for a stale or expired cookie: sign-in -> dashboard (cookie present), then
   // the dashboard checks the session properly, finds it invalid and sends them back to sign-in.
 
-  // Pass the pathname as a header so the server-side layout can read it
-  const response = NextResponse.next();
-  response.headers.set("x-pathname", pathname);
-  return response;
+  // Pass the pathname to the server-side layout as a REQUEST header, replacing any x-pathname the
+  // visitor sent themselves. The layout uses it to tell the public sign-in page from protected pages,
+  // so it must come from here, never from the browser.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", pathname);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {

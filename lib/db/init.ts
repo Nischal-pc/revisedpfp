@@ -28,6 +28,27 @@ export async function ensureDatabaseReady() {
   if (isInitialized) return;
 
   try {
+    // better-auth 1.7+ only accepts a password account whose account_id equals the user id. Older
+    // `npm run create-admin` runs stored the email there, which would lock those admins out after the
+    // upgrade. Idempotent: once fixed, this matches no rows. Runs before any sign-in (auth route).
+    try {
+      await db.$client.execute(
+        `UPDATE account SET account_id = user_id WHERE provider_id = 'credential' AND account_id <> user_id`,
+      );
+    } catch {
+      // account table not created yet on a brand-new database: nothing to repair
+    }
+
+    // Login attempt counters for better-auth's database-backed rate limit (lib/auth/config.ts).
+    await db.$client.execute(`
+      CREATE TABLE IF NOT EXISTS rate_limit (
+        id TEXT PRIMARY KEY NOT NULL,
+        key TEXT NOT NULL UNIQUE,
+        count INTEGER NOT NULL,
+        last_request INTEGER NOT NULL
+      );
+    `);
+
     // 1. Create auth tables if not exist
     await db.$client.execute(`
       CREATE TABLE IF NOT EXISTS \`user\` (

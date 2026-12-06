@@ -29,12 +29,30 @@ function SignInFallback() {
   );
 }
 
+/**
+ * Where to go after sign-in. Only a path inside the portal on this same site: the raw value is
+ * resolved exactly as the browser would resolve it, because "/\\evil.com" and "/\t/evil.com"
+ * start with "/" yet the browser treats them as "//evil.com" (an open redirect to a phishing page
+ * straight after a genuine login). OWASP A01, CWE-601.
+ */
+function safeCallback(raw: string): string {
+  const fallback = "/portal/admin/dashboard";
+  if (!raw || typeof window === "undefined") return fallback;
+  try {
+    const u = new URL(raw, window.location.origin);
+    if (u.origin !== window.location.origin) return fallback;
+    if (u.pathname !== "/portal/admin" && !u.pathname.startsWith("/portal/admin/")) return fallback;
+    if (u.pathname.startsWith("/portal/admin/signin")) return fallback;
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return fallback;
+  }
+}
+
 function SignInForm() {
   const searchParams = useSearchParams();
   const rawCallback = searchParams.get("callbackUrl") || "";
-  // Same-site paths only, to avoid open redirects
-  const callbackUrl =
-    rawCallback.startsWith("/") && !rawCallback.startsWith("//") ? rawCallback : "/portal/admin/dashboard";
+  const callbackUrl = safeCallback(rawCallback);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

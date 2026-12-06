@@ -128,6 +128,21 @@ export async function POST(req: Request) {
   // Cap history and input size so one visitor can't burn the free quota.
   messages = messages.slice(-10);
 
+  // The history comes from the visitor's browser, so treat every part of it as untrusted:
+  // - only "user" and "assistant" turns; a forged "system" turn would be sent to the model as an
+  //   instruction from us (OWASP LLM01).
+  // - a photo must be the image itself (a data: URL). A web address would make the AI SDK download
+  //   it from our server: any public URL, of any size, past the photo limits below (CWE-918).
+  messages = messages.filter((m) => m && (m.role === "user" || m.role === "assistant"));
+  const badFile = messages.some((m) =>
+    (m.parts ?? []).some(
+      (p) =>
+        p.type === "file" &&
+        !(typeof (p as { url?: unknown }).url === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test((p as { url: string }).url)),
+    ),
+  );
+  if (badFile) return Response.json({ error: "Only photos (JPG, PNG, WebP) can be sent." }, { status: 400 });
+
   // Photos are measured separately from text. A single 200 KB photo is ~270k characters of data URL,
   // so one text budget covering both would either reject every photo or let text run wild.
   const isImage = (p: { type?: string; mediaType?: string }) =>
