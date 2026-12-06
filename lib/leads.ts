@@ -10,6 +10,7 @@ import { servingMember, servingMemberSlug } from "@/lib/contact";
 import type { LeadScope } from "@/lib/staff";
 import { siteUrl } from "@/lib/email";
 import { isLostReason } from "@/lib/source";
+import { generateRef } from "@/lib/ref";
 import { autoAssign, canWorkLead, loadStaff, notifyAssigned } from "@/lib/assignment";
 
 /*
@@ -117,7 +118,7 @@ export async function createLead(l: {
     await ensureDatabaseReady();
     const id = randomUUID();
     const now = new Date();
-    await db.insert(leads).values({
+    const values = {
       id,
       sessionId: l.sessionId ?? null,
       kind: l.kind,
@@ -137,7 +138,14 @@ export async function createLead(l: {
       sourceDetail: l.sourceDetail || null,
       createdAt: now,
       updatedAt: now,
-    });
+    };
+    // A reference for the customer. If one ever collides (unique index), draw another once.
+    try {
+      await db.insert(leads).values({ ...values, ref: generateRef() });
+    } catch (err) {
+      if (!/unique|constraint/i.test(String(err))) throw err;
+      await db.insert(leads).values({ ...values, ref: generateRef() });
+    }
     if (l.sessionId) await db.update(chatSessions).set({ hasLead: true }).where(eq(chatSessions.id, l.sessionId));
     // Hand it to someone straight away. Never throws, so a routing problem cannot lose the lead.
     await autoAssign(id);
@@ -146,6 +154,19 @@ export async function createLead(l: {
     console.error("Could not save lead", err);
     return null;
   }
+}
+
+/** The customer-facing reference for a lead (FPSC-XXXXXX), or null. */
+export async function getLeadRef(id: string): Promise<string | null> {
+  const [row] = await db.select({ ref: leads.ref }).from(leads).where(eq(leads.id, id)).limit(1);
+  return row?.ref ?? null;
+}
+
+/** Look a lead up by its reference, for the customer status page. */
+export async function getLeadByRef(ref: string) {
+  await ensureDatabaseReady();
+  const [row] = await db.select().from(leads).where(eq(leads.ref, ref)).limit(1);
+  return row ?? null;
 }
 
 export const leadUrl = (id: string) => `${siteUrl()}/portal/admin/leads/${id}`;
@@ -163,7 +184,7 @@ export async function listLeads(f: { status?: string; kind?: string; q?: string;
   const q = f.q?.trim().slice(0, 80);
   if (q) {
     const p = `%${q}%`;
-    where.push(or(like(leads.name, p), like(leads.email, p), like(leads.phone, p), like(leads.city, p), like(leads.company, p))!);
+    where.push(or(like(leads.name, p), like(leads.email, p), like(leads.phone, p), like(leads.city, p), like(leads.company, p), like(leads.ref, p))!);
   }
   return db
     .select()

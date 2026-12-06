@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { clip, isEmail, sendServiceRequest } from "@/lib/contact";
+import { clip, isEmail, sendServiceRequest, servingMember } from "@/lib/contact";
 import { verifyEmail } from "@/lib/email-verify";
 import { classifySource } from "@/lib/source";
-import { createLead, leadUrl } from "@/lib/leads";
+import { sendRequestConfirmation } from "@/lib/customer-email";
+import { createLead, getLeadRef, leadUrl } from "@/lib/leads";
 
 // shortcut: in-memory rate limit is per serverless instance; use Upstash/Redis if abused.
 const hits = new Map<string, number[]>();
@@ -48,12 +49,17 @@ export async function POST(req: Request) {
 
   const src = classifySource(body.attribution as never, new URL(req.url).hostname.replace(/^www\./, ""));
   const leadId = await createLead({ source: src.channel, sourceDetail: src.detail, kind: "contact-form", name, email, phone, company: org, city, systems: services, details: message });
+  const ref = leadId ? await getLeadRef(leadId) : null;
   const error = await sendServiceRequest({
     name, email, phone, company: org, city, services, message, source: "Contact form",
     dashboardUrl: leadId ? leadUrl(leadId) : undefined,
+    ref,
   });
   // Saved on the dashboard, so an office-email failure is not the customer's problem.
   if (error && !leadId) return NextResponse.json({ error }, { status: 502 });
   if (error) console.error("Lead", leadId, "saved but office email failed:", error);
-  return NextResponse.json({ ok: true });
+  // Their copy, with the reference and a status link. Best effort: never holds up the response.
+  const customerEmail = email;
+  if (ref && customerEmail) await sendRequestConfirmation({ to: customerEmail, name, ref, teamName: servingMember(city) ?? null });
+  return NextResponse.json({ ok: true, ref });
 }

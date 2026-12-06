@@ -11,6 +11,8 @@ export type ServiceRequest = {
   source: "Contact form" | "Chat assistant";
   /** Link to this lead in the admin Leads dashboard. */
   dashboardUrl?: string;
+  /** Customer-facing reference, FPSC-XXXXXX. */
+  ref?: string | null;
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,7 +41,7 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
   }
 
   const member = servingMember(r.city);
-  const html = `${r.dashboardUrl ? `<p><a href="${esc(r.dashboardUrl)}"><b>Open this lead in the dashboard</b></a></p>` : ""}<p><b>Source:</b> ${r.source}</p>
+  const html = `${r.ref ? `<p><b>Reference:</b> ${esc(r.ref)}</p>` : ""}${r.dashboardUrl ? `<p><a href="${esc(r.dashboardUrl)}"><b>Open this lead in the dashboard</b></a></p>` : ""}<p><b>Source:</b> ${r.source}</p>
 <p><b>Serving member:</b> ${esc(member ?? "Not a listed city - route manually")}</p>
 <p><b>Name:</b> ${esc(r.name)}</p><p><b>Company:</b> ${esc(r.company ?? "")}</p>
 <p><b>Email:</b> ${esc(r.email ?? "")}</p><p><b>Phone:</b> ${esc(r.phone ?? "")}</p>
@@ -53,7 +55,7 @@ export async function sendServiceRequest(r: ServiceRequest): Promise<string | nu
       from: process.env.CONTACT_FROM_EMAIL || "FPSC Website <onboarding@resend.dev>",
       to: [process.env.CONTACT_TO_EMAIL || company.email],
       ...(r.email ? { reply_to: r.email } : {}),
-      subject: `${r.source === "Chat assistant" ? "[Chat] " : ""}Service request${r.city ? ` (${r.city})` : ""}${member ? ` → ${member}` : ""} from ${r.name.replace(/[\r\n]/g, " ")}`,
+      subject: `${r.ref ? `${r.ref} ` : ""}${r.source === "Chat assistant" ? "[Chat] " : ""}Service request${r.city ? ` (${r.city})` : ""}${member ? ` → ${member}` : ""} from ${r.name.replace(/[\r\n]/g, " ")}`,
       html,
     }),
   });

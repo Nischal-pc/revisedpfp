@@ -140,6 +140,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-foreground">{l.name || l.email || l.phone || "No name given"}</span>
                         <span className={`${meta} text-muted-foreground`}>{KIND_LABEL[l.kind]}</span>
+                        {l.ref && <span className="font-mono text-xs text-muted-foreground">{l.ref}</span>}
                         <LabelChips labels={[]} urgent={l.urgent} />
                         {(l.status === "new" || l.status === "contacted") &&
                           (l.assignedTo ? (

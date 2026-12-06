@@ -141,10 +141,12 @@ export type RequestPrefill = {
 /** Secure request form. Contact details go to /api/chat/request, which emails the office. */
 export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; cardId?: string }) {
   const id = useId();
-  const [sentBefore, markSent] = useSentMemory<true>(cardId);
+  const [sentBefore, markSent] = useSentMemory<true | { ref: string }>(cardId);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   const repair = prefill.kind === "repair";
+  const [ref, setRef] = useState<string | null>(null);
+  const shownRef = ref ?? (sentBefore && typeof sentBefore === "object" ? sentBefore.ref : null);
   const [sentName, setSentName] = useState<string | undefined>();
   const emailCheck = useEmailHint();
 
@@ -153,6 +155,12 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
       <>
         <Sent>
           <p className="font-semibold">Request sent to your local team.</p>
+          {shownRef && (
+            <p className="mt-1">
+              Your reference: <b className="font-mono tracking-wide">{shownRef}</b>{" "}
+              <a href={`/track?ref=${encodeURIComponent(shownRef)}`} className="whitespace-nowrap font-semibold text-primary underline underline-offset-2">Track it</a>
+            </p>
+          )}
           <p className="text-muted-foreground">They'll contact you within one business day. Urgent? Call {company.emergencyPhone}.</p>
         </Sent>
         <FollowUp name={sentName} />
@@ -181,8 +189,10 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
     });
     if (ok) {
       setSentName(String(f.get("name") ?? "").trim().split(/\s+/)[0] || undefined);
+      const newRef = typeof data.ref === "string" ? data.ref : null;
+      setRef(newRef);
       setState("sent");
-      markSent(true);
+      markSent(newRef ? { ref: newRef } : true);
     } else {
       setState("idle");
       setError((data.error as string) ?? `Could not send. Please call ${company.phone}.`);

@@ -22,7 +22,6 @@ const legacyRedirects = [
   // Live firecanada.ca URLs
   ["/request-service", "/contact"],
   ["/request-for-quote", "/contact"],
-  ["/track", "/contact"],
   ["/join-our-team", "/careers"],
   ["/resources", "/news"],
   ["/resources/requirements", "/services"],

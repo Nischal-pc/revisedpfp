@@ -45,6 +45,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <section className="border border-border bg-background p-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className={`${meta} text-foreground`}>{KIND_LABEL[lead.kind]}</span>
+              {lead.ref && <span className="font-mono text-xs font-semibold tracking-wide text-muted-foreground" title="Customer reference">{lead.ref}</span>}
               <LabelChips labels={[]} urgent={lead.urgent} />
               <SlaBadge status={lead.status} kind={lead.kind} urgent={lead.urgent} createdAt={lead.createdAt.toISOString()} firstContactedAt={lead.firstContactedAt?.toISOString() ?? null} memberSlug={lead.memberSlug} />
               <span className="ml-auto text-xs text-muted-foreground">Received <LocalTime iso={lead.createdAt.toISOString()} /></span>

@@ -6,7 +6,7 @@ import { lostReasonLabel } from "@/lib/source";
 
 // Admin only: a bulk download of customer contact details is the most sensitive thing this site can
 // produce, so coordinators (even head-office ones) cannot reach it. Honours the list's own filters.
-const HEADERS = ["Received", "Name", "Email", "Phone", "Company", "City", "Member company", "Type", "Status", "Urgent", "Assigned to", "First contacted", "Job value (CAD)", "Came from", "Source detail", "Lost reason", "Systems", "Building", "Details", "Notes"];
+const HEADERS = ["Reference", "Received", "Name", "Email", "Phone", "Company", "City", "Member company", "Type", "Status", "Urgent", "Assigned to", "First contacted", "Job value (CAD)", "Came from", "Source detail", "Lost reason", "Systems", "Building", "Details", "Notes"];
 
 export async function GET(req: Request) {
   const denied = await requireAdminOr401();
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const body = toCsv(
     HEADERS,
     rows.map((l) => [
-      l.createdAt, l.name, l.email, l.phone, l.company, l.city, l.member, l.kind, l.status, l.urgent ? "yes" : "no",
+      l.ref, l.createdAt, l.name, l.email, l.phone, l.company, l.city, l.member, l.kind, l.status, l.urgent ? "yes" : "no",
       l.assignedTo ? (names.get(l.assignedTo) ?? "former colleague") : "", l.firstContactedAt,
       l.valueCents == null ? "" : (l.valueCents / 100).toFixed(2), l.source, l.sourceDetail, lostReasonLabel(l.lostReason) ?? "",
       l.systems.join("; "), l.buildingType, l.details, l.notes,

@@ -20,6 +20,7 @@ export function ContactForm({
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
   const emailCheck = useEmailHint();
+  const [ref, setRef] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -45,6 +46,7 @@ export function ContactForm({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
+      if (typeof data.ref === "string") setRef(data.ref);
       setState("done");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -57,6 +59,12 @@ export function ContactForm({
       <div role="status" className="mt-8 border border-primary/30 bg-primary/5 p-6 text-sm">
         <CheckCircle2 className="mb-2 text-primary" />
         <p className="font-semibold">Request received.</p>
+        {ref && (
+          <p className="mt-2 text-base">
+            Your reference: <b className="font-mono tracking-wide">{ref}</b>.{" "}
+            <a href={`/track?ref=${encodeURIComponent(ref)}`} className="font-semibold text-primary underline underline-offset-2">Track your request</a>. We have emailed you a copy.
+          </p>
+        )}
         <p className="mt-1 text-muted-foreground">
           Your request has gone to the coordinator at the member that serves your city. We reply by the next business day.
           For an impaired system, call 1-833-344-3473 (24/7). In a fire, call 911.
