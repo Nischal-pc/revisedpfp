@@ -7,7 +7,9 @@ import { members } from "@/lib/site-data";
  * be tested without a database; getMetrics (lib/metrics-data.ts) feeds it from Turso.
  */
 export type MLead = { kind: string; status: string; urgent: boolean; createdAt: Date; updatedAt: Date; firstContactedAt: Date | null; memberSlug: string | null; assignedTo: string | null; valueCents: number | null; city: string | null; systems: string[]; buildingType: string | null };
-export type MOpts = { names?: Map<string, string>; renewals?: { d30: number; d60: number } };
+export type Health = { emailConfigured: boolean; cronConfigured: boolean; coordinators: number; unattached: number; onCall: number; membersWithoutCoordinator: string[] };
+export type RemindersInfo = { active: number; unsubscribed: number; sent: number };
+export type MOpts = { names?: Map<string, string>; renewals?: { d30: number; d60: number }; health?: Health; reminders?: RemindersInfo };
 export type MSession = { startedAt: Date; hasLead: boolean; labels: string[]; firstPage: string | null; turns: number };
 
 const WEEK = 7 * 86_400_000;
@@ -114,7 +116,29 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
   };
   const page = (p: string | null) => (p && p.length > 1 ? p.replace(/\/$/, "") : "/");
 
+  // One row per member company: who is doing well and who is dropping leads.
+  const card = new Map<string, { name: string; leads: number; booked: number; overdue: number; valueCents: number; waits: number[] }>();
+  const row = (slug: string | null) => {
+    const key = slug ?? "none";
+    const r = card.get(key) ?? { name: members.find((x) => x.slug === key)?.name ?? "Not placed yet", leads: 0, booked: 0, overdue: 0, valueCents: 0, waits: [] };
+    card.set(key, r);
+    return r;
+  };
+  for (const l of cur) {
+    const r = row(l.memberSlug);
+    r.leads++;
+    if (l.status === "booked") { r.booked++; r.valueCents += l.valueCents ?? 0; }
+    if (l.firstContactedAt) r.waits.push(businessMinutes(l.createdAt, l.firstContactedAt, provincesFor(l.memberSlug)));
+  }
+  for (const l of real) {
+    if (l.status !== "new" || l.firstContactedAt) continue;
+    if (businessMinutes(l.createdAt, now, provincesFor(l.memberSlug)) >= SLA.breachHours * 60 * (l.urgent ? SLA.urgentFactor : 1)) row(l.memberSlug).overdue++;
+  }
+
   return {
+    scorecard: [...card.values()].map((r) => ({ name: r.name, leads: r.leads, booked: r.booked, bookedPct: r.leads ? Math.round((r.booked / r.leads) * 100) : null, overdue: r.overdue, valueCents: r.valueCents, avgFirstReplyMin: r.waits.length ? Math.round(r.waits.reduce((a, b) => a + b, 0) / r.waits.length) : null })).sort((a, b) => b.leads - a.leads),
+    health: opts.health ?? null,
+    reminders: opts.reminders ?? { active: 0, unsubscribed: 0, sent: 0 },
     demand: {
       heat,
       afterHoursPct: cur.length ? Math.round((afterHours / cur.length) * 100) : null,
