@@ -8,12 +8,15 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { Icon } from "@/components/icon";
 import { members, getMember, cities, company, services, provinces } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export function generateStaticParams() {
   return members.map((m) => ({ slug: m.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { company, getMember } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const member = getMember(slug);
   if (!member) return {};
@@ -24,6 +27,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function MemberPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { company, members, services, getMember } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const member = getMember(slug);
   // Legacy firecanada.ca /locations/<member> URLs used to redirect here wholesale; keep that

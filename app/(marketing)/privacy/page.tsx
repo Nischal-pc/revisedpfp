@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { LegalDocument, type LegalSection } from "@/components/legal-document";
 import { company } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Privacy Policy | ${company.name}`,
@@ -80,7 +81,9 @@ const sections: LegalSection[] = [
   },
 ];
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const { company, members } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <>
       <PageHero

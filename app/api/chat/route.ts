@@ -7,6 +7,8 @@ import { inspectionDue } from "@/lib/inspection-due";
 import { officeStatusLine } from "@/lib/office-hours";
 import { complianceChecklist } from "@/lib/compliance";
 import { company, services, members, companyFaqs, cities, industries, provinces, branches } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content-merge";
 
 // Gemini API free tier (no card). Reads GOOGLE_GENERATIVE_AI_API_KEY.
 const MODEL = google("gemini-3.5-flash-lite");
@@ -53,7 +55,8 @@ function pageLabel(path: unknown): string | null {
   }
 }
 
-const SYSTEM = `You are the website assistant for ${company.name} (${company.shortName}).
+/** The assistant's instructions, built per request so it quotes the live phone numbers and text. */
+const buildSystem = ({ company, services, members, getBranchByCity }: SiteContent) => `You are the website assistant for ${company.name} (${company.shortName}).
 Answer ONLY from the site data below. If the answer isn't there, call noteUnanswered once with a short topic, then say you don't know and point the visitor to ${company.phone} or ${company.email}.
 Never invent prices, dates, certifications or availability. Keep answers short (2-4 sentences) and friendly.
 If someone describes a fire happening now, tell them to call 911 immediately.
@@ -93,7 +96,7 @@ Write links ONLY as markdown [readable label](/path), with a relative path start
 Use plain text otherwise: no headings, bold or tables. Short "- " lists are fine.
 
 SITE DATA (JSON):
-${JSON.stringify({ company, services, members, companyFaqs, cities, industries, provinces, branches })}`;
+${JSON.stringify({ company, services, members, companyFaqs, cities, industries, provinces, branches: branches.map((b) => getBranchByCity(b.city) ?? b) })}`;
 
 // shortcut: in-memory rate limit is per serverless instance; use Upstash/Redis if abused.
 const hits = new Map<string, number[]>();
@@ -101,6 +104,8 @@ const WINDOW_MS = 10 * 60_000;
 const MAX_HITS = 20;
 
 export async function POST(req: Request) {
+  const site = await getSiteContent();
+  const { company } = site; // live numbers for every message below
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const now = Date.now();
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
@@ -177,7 +182,7 @@ export async function POST(req: Request) {
   const result = streamText({
     model: MODEL,
     system: [
-      SYSTEM,
+      buildSystem(site),
       `OFFICE STATUS NOW (local time, offices open Mon-Fri 8-5 except statutory holidays): ${officeStatusLine()}`,
       reading &&
         `THE VISITOR IS READING: ${reading}. Open your first reply from there when it is relevant - name the system or city they are looking at instead of asking what they need. Drop it the moment they ask about something else, and never mention it twice.`,

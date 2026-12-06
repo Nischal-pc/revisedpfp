@@ -7,7 +7,8 @@ import { Menu, Phone, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { Logo } from "@/components/logo";
-import { company, services } from "@/lib/site-data";
+import { company as siteCompany, services } from "@/lib/site-data";
+import { useLiveCompany } from "@/components/site-contact";
 import { cn } from "@/lib/utils";
 
 const nav = [
@@ -25,6 +26,7 @@ const mobileExtra = [
 ];
 
 export function SiteHeader() {
+  const company = useLiveCompany(); // live phone, email and hours from the admin settings
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname?.startsWith(`${href}/`);

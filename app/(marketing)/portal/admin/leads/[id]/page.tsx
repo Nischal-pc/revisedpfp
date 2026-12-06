@@ -7,6 +7,7 @@ import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, Transcript, meta } from "@/components/admin/leads-view";
 import { AssignControl, DeleteLeadButton, LeadActions, LostReasonControl, ValueControl, LocalTime, ReplyMenu, SlaBadge, SummaryButton } from "@/components/admin/leads-ui";
 import { canWorkLead, loadStaff } from "@/lib/assignment";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = { title: "Lead", robots: { index: false } };
 
@@ -61,7 +62,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                   <Mail className="size-4" aria-hidden /> Email
                 </a>
               )}
-              {lead.email && <ReplyMenu lead={{ name: lead.name, email: lead.email, systems: lead.systems, kind: lead.kind }} sender={ctx.name} />}
+              {lead.email && <ReplyMenu lead={{ name: lead.name, email: lead.email, systems: lead.systems, kind: lead.kind }} sender={ctx.name} phone={(await getSiteContent()).company.phone} />}
             </div>
             <dl>
               <Row label="Name">{lead.name}</Row>

@@ -296,6 +296,15 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
 
+        <Link href="/portal/admin/settings" className="group mb-10 -mt-6 flex items-center justify-between gap-4 border border-border bg-background p-5 transition-colors hover:border-foreground/40">
+          <div>
+            <p className="font-display text-[0.7rem] uppercase tracking-[0.16em] text-muted-foreground">Website</p>
+            <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Site settings</p>
+            <p className="mt-1 text-sm text-muted-foreground">Phones, hours, office addresses and service descriptions. Changes go live without a redeploy.</p>
+          </div>
+          <span aria-hidden className="font-display text-2xl text-muted-foreground transition-transform group-hover:translate-x-1">→</span>
+        </Link>
+
         <SectionHead n="04" title="Publish and manage" />
         {/* Management Control Link Cards */}
         <div className="grid gap-6 mb-10 md:grid-cols-2">

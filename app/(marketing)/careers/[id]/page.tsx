@@ -7,6 +7,7 @@ import { Icon } from "@/components/icon";
 import { PageHero } from "@/components/page-hero";
 import { company } from "@/lib/site-data";
 import { getJobById } from "@/lib/jobs/storage";
+import { getSiteContent } from "@/lib/site-content";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -15,6 +16,8 @@ type PageProps = {
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
+  const { company } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { id } = await params;
   const job = await getJobById(id);
 
@@ -31,6 +34,8 @@ export async function generateMetadata({
 }
 
 export default async function JobDetailPage({ params }: PageProps) {
+  const { company } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { id } = await params;
   const job = await getJobById(id);
 

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { company } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { company, services } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center">
       <p className="text-sm text-primary">404</p>

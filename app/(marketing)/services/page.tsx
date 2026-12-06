@@ -4,6 +4,7 @@ import { PageHero } from "@/components/page-hero";
 import { ServiceCard } from "@/components/service-card";
 import { CtaBand } from "@/components/cta-band";
 import { company, services } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Fire Protection System Inspection & Maintenance | ${company.name}`,
@@ -12,7 +13,9 @@ export const metadata: Metadata = {
 };
 
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const { services } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <>
       <PageHero

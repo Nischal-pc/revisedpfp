@@ -2,12 +2,14 @@ import "server-only";
 import { company } from "@/lib/site-data";
 import { esc, officeEmail, sendEmail, siteUrl } from "@/lib/email";
 import { trackToken } from "@/lib/track";
+import { getSiteContent } from "@/lib/site-content";
 
 /**
  * "We've got your request" to the customer, with their reference and a one-click status link.
  * Best effort: a failed email never affects the request itself, which is already saved.
  */
 export async function sendRequestConfirmation(r: { to: string; name: string; ref: string; teamName?: string | null }) {
+  const { company } = await getSiteContent(); // live phone numbers
   const token = trackToken(r.ref);
   const link = `${siteUrl()}/track?ref=${encodeURIComponent(r.ref)}${token ? `&t=${token}` : ""}`;
   const first = r.name.trim().split(/\s+/)[0] || "there";

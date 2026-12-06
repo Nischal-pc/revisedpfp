@@ -7,7 +7,8 @@ import Link from "next/link";
 import { getAttribution } from "@/lib/source";
 import { useEmailHint } from "@/components/email-hint";
 import { AlertTriangle, BellRing, Check, ClipboardList, Phone, Send } from "lucide-react";
-import { company } from "@/lib/site-data";
+import { company as siteCompany } from "@/lib/site-data";
+import { useLiveCompany } from "@/components/site-contact";
 
 const meta = "font-display text-[0.68rem] uppercase tracking-[0.18em]";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -80,7 +81,7 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; data: Re
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { ok: res.ok, data };
   } catch {
-    return { ok: false, data: { error: `No connection. Please call ${company.phone}.` } };
+    return { ok: false, data: { error: `No connection. Please call ${siteCompany.phone}.` } };
   }
 }
 
@@ -140,6 +141,7 @@ export type RequestPrefill = {
 
 /** Secure request form. Contact details go to /api/chat/request, which emails the office. */
 export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; cardId?: string }) {
+  const company = useLiveCompany(); // live phone, email and hours from the admin settings
   const id = useId();
   const [sentBefore, markSent] = useSentMemory<true | { ref: string }>(cardId);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
@@ -245,6 +247,7 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
 
 /** "Email me before it's due". Shown under a due-date answer; the email goes to /api/reminders. */
 export function ReminderCard({ serviceSlug, lastInspected, serviceName, cardId }: { serviceSlug: string; lastInspected: string; serviceName?: string; cardId?: string }) {
+  const company = useLiveCompany(); // live phone, email and hours from the admin settings
   const id = useId();
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -321,6 +324,7 @@ const URGENCY = {
 
 /** Sorted deficiency list with a one-tap repair quote request (opens the request form with the list attached). */
 export function DeficiencyCard({ items, deadline, cardId }: { items: Deficiency[]; deadline?: string; cardId?: string }) {
+  const company = useLiveCompany(); // live phone, email and hours from the admin settings
   const [quote, setQuote] = useState(false);
   const [repairSent] = useSentMemory<true>(cardId && `${cardId}-repair`);
   const impaired = items.filter((d) => d.urgency === "impaired").length;

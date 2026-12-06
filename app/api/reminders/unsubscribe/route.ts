@@ -1,8 +1,10 @@
 import { company } from "@/lib/site-data";
 import { unsubscribe } from "@/lib/reminders";
+import { getSiteContent } from "@/lib/site-content";
 
 // Linked from every reminder email. One click stops all reminders from that sign-up.
 export async function GET(req: Request) {
+  const { company } = await getSiteContent();
   const token = new URL(req.url).searchParams.get("token")?.slice(0, 64) ?? "";
   let done = false;
   if (/^[A-Za-z0-9_-]{16,64}$/.test(token)) {

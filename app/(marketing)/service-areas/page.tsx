@@ -5,6 +5,7 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { Icon } from "@/components/icon";
 import { company, cities, provinces, getBranchByCity } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Service Areas | ${company.name}`,
@@ -12,7 +13,9 @@ export const metadata: Metadata = {
     "Cities served by Fire Protection Services Canada members in British Columbia, Alberta, Saskatchewan and Manitoba. Every member offers every service.",
 };
 
-export default function ServiceAreasPage() {
+export default async function ServiceAreasPage() {
+  const { getBranchByCity } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <>
       <PageHero

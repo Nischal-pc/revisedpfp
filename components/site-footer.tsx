@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Logo } from "@/components/logo";
 import { company, services, members } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 const companyLinks = [
   { label: "About", href: "/about" },
@@ -12,7 +13,9 @@ const companyLinks = [
   { label: "Careers", href: "/careers" },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { company, members, services } = await getSiteContent(); // live phones, hours, offices and service text
+
   return (
     <footer className="bg-secondary text-secondary-foreground">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-16 lg:px-8">

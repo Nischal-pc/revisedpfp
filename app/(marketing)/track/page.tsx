@@ -5,6 +5,7 @@ import { TrackStatus } from "@/components/track-status";
 import { getLeadByRef } from "@/lib/leads";
 import { normalizeRef } from "@/lib/ref";
 import { toTrackView, tokenValid } from "@/lib/track";
+import { getSiteContent } from "@/lib/site-content";
 import { company } from "@/lib/site-data";
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default async function TrackPage({ searchParams }: { searchParams: Promis
     <>
       <PageHero title="Track your request" description="Enter your reference number to see where your request is, and who is handling it." crumbs={[{ label: "Home", href: "/" }, { label: "Track your request" }]} />
       <section className="mx-auto max-w-2xl px-4 py-12 sm:px-6 md:py-16">
-        {lead ? <TrackStatus v={toTrackView(lead)} /> : <TrackForm initialRef={ref ?? sp.ref ?? ""} />}
+        {lead ? <TrackStatus v={toTrackView(lead, (await getSiteContent()).members)} /> : <TrackForm initialRef={ref ?? sp.ref ?? ""} />}
       </section>
     </>
   );

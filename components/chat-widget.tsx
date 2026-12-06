@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowDown, ArrowRight, ChevronDown, ImagePlus, MessageCircle, Phone, RotateCw, Send, Square, ThumbsDown, ThumbsUp, WifiOff, X } from "lucide-react";
-import { company, services } from "@/lib/site-data";
+import { company as siteCompany, services } from "@/lib/site-data";
+import { useLiveCompany } from "@/components/site-contact";
 import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
 import { CHAT_ASK_EVENT, CHAT_FINISH_EVENT, chatSessionId, clearChatSession, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
 import { officeStatus } from "@/lib/office-hours";
@@ -113,6 +114,7 @@ const RATED_STORE = "fpsc-chat-rated";
  * a "not helpful" offers the two ways forward instead of a dead end. Ratings feed the owner's dashboard.
  */
 function AnswerFeedback({ messageId, onRetry }: { messageId: string; onRetry: () => void }) {
+  const company = useLiveCompany(); // live phone, email and hours from the admin settings
   const [rated, setRated] = useState<"up" | "down" | null>(null);
   useEffect(() => {
     try {
@@ -162,6 +164,7 @@ const ease = "ease-[cubic-bezier(0.16,1,0.3,1)]";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 export function ChatWidget() {
+  const company = useLiveCompany(); // live phone, email and hours from the admin settings
   const [open, setOpen] = useState(false);
   // The panel stays mounted while it folds away; `closing` drives the exit, then it unmounts.
   const [closing, setClosing] = useState(false);

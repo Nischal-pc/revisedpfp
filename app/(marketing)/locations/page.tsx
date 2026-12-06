@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icon";
 import { company, cities, provinces, members, commitments, type Member } from "@/lib/site-data";
 import { provinceSlug } from "@/lib/provinces";
+import { getSiteContent } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: `Locations & Members | ${company.name}`,
@@ -110,7 +111,9 @@ function MemberCard({ member }: { member: Member }) {
   );
 }
 
-export default function LocationsPage() {
+export default async function LocationsPage() {
+  const { company, members } = await getSiteContent(); // live phones, hours, offices and service text
+
   const serviceLines = members.filter((m) => m.kind === "service-line");
 
   return (

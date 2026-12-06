@@ -18,22 +18,26 @@ import {
   trackingStages,
   getService,
 } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 // The four systems almost every building has: these get the pinned "closer look" tour.
 const tourSlugs = ["sprinklers", "fire-alarm", "kitchen-suppression", "fire-extinguishers"];
-const tourItems: TourItem[] = tourSlugs
-  .map((slug) => getService(slug))
-  .filter((s): s is NonNullable<typeof s> => Boolean(s))
-  .map((s) => ({
-    slug: s.slug,
-    name: s.name,
-    hero: s.hero,
-    overview: s.overview,
-    image: s.image,
-    intervals: s.frequencies.slice(0, 3).map((f) => `${f.interval}: ${f.detail.charAt(0).toLowerCase()}${f.detail.slice(1)}`),
-  }));
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { company, members, services } = await getSiteContent(); // live phones, hours, offices and service text
+  // The pinned tour uses the live overview text, so an edit in Settings shows here too.
+  const tourItems: TourItem[] = tourSlugs
+    .map((slug) => services.find((x) => x.slug === slug))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    .map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      hero: s.hero,
+      overview: s.overview,
+      image: s.image,
+      intervals: s.frequencies.slice(0, 3).map((f) => `${f.interval}: ${f.detail.charAt(0).toLowerCase()}${f.detail.slice(1)}`),
+    }));
+
   return (
     <>
       {/* Hero: full-screen video reel with the headline on top.

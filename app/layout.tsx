@@ -12,7 +12,10 @@ const archivo = Archivo({
   display: "swap",
 });
 
-import { company, members } from "@/lib/site-data";
+import { company } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
+import { publicContact } from "@/lib/site-content-merge";
+import { SiteContactProvider } from "@/components/site-contact";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -74,15 +77,16 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-const jsonLd = {
+/** Structured data for search engines, with the live phone numbers and offices. */
+const jsonLdFor = ({ company: c, members }: Awaited<ReturnType<typeof getSiteContent>>) => ({
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
   name: company.name,
   alternateName: company.shortName,
   slogan: company.tagline,
   url: process.env.NEXT_PUBLIC_APP_URL || company.siteUrl,
-  telephone: company.phone,
-  email: company.email,
+  telephone: c.phone,
+  email: c.email,
   areaServed: company.regions,
   sameAs: Object.values(company.socials),
   subOrganization: members.map((m) => ({
@@ -92,13 +96,14 @@ const jsonLd = {
     url: m.website,
     ...(m.offices[0]?.address ? { address: m.offices[0].address } : {}),
   })),
-};
+});
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const site = await getSiteContent();
   return (
     <html
       lang="en"
@@ -106,8 +111,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="bg-background font-sans antialiased">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <SessionProvider>{children}</SessionProvider>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdFor(site)) }} />
+        <SiteContactProvider value={publicContact(site.company)}>
+          <SessionProvider>{children}</SessionProvider>
+        </SiteContactProvider>
         {process.env.NODE_ENV === "production" && <Analytics />}
       </body>
     </html>

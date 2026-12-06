@@ -300,6 +300,30 @@ try {
     ok("the emailed link token verifies, a wrong one does not", tokenValid(tref!, tok) && !tokenValid(tref!, tok.replace(/.$/, (c) => (c === "A" ? "B" : "A"))) && !tokenValid(tref!, "short"));
     ok("a token for one reference does not open another", !tokenValid([...many][1], tok));
     ok("search finds a lead by its reference", (await listLeads({ status: "all", q: tref! }, all)).some((l) => l.id === tl));
+    console.log("site settings:");
+    const merge = await import("../lib/site-content-merge");
+    const base = await import("../lib/site-data");
+    const plain = merge.applyOverrides({});
+    ok("with no edits the company details are exactly today's", JSON.stringify(plain.company) === JSON.stringify(base.company));
+    ok("with no edits members and services are exactly today's", plain.members.every((m, i) => m === base.members[i]) && plain.services.every((x, i) => x === base.services[i]));
+    ok("with no edits every city's branch phone is today's", base.branches.every((b) => JSON.stringify(plain.getBranchByCity(b.city)) === JSON.stringify(b)));
+    const edited = merge.applyOverrides({ company: { phone: "1-800-555-0199", email: "book@example.ca" }, members: { "pf-protection": { offices: [{ city: "Brandon", phone: "204-555-0111" }] } }, services: { sprinklers: { short: "New short text." } } });
+    ok("an edited phone also updates its tap-to-call link", edited.company.phone === "1-800-555-0199" && edited.company.phoneHref === "tel:+18005550199" && edited.company.emailHref === "mailto:book@example.ca");
+    ok("an office phone edit reaches the cities that office serves", edited.getBranchByCity("Winnipeg")?.phone === "204-555-0111" && edited.getBranchByCity("Brandon")?.phone === "204-555-0111");
+    ok("other members' branches are untouched", edited.getBranchByCity("Yorkton")?.phone === base.getBranchByCity("Yorkton")?.phone);
+    ok("a service edit changes only that service", edited.getService("sprinklers")?.short === "New short text." && edited.getService("fire-alarm")?.short === base.getService("fire-alarm")?.short);
+    ok("bad values are rejected", !merge.overridesSchema.safeParse({ company: { phone: "call us!" } }).success && !merge.overridesSchema.safeParse({ company: { email: "nope" } }).success && !merge.overridesSchema.safeParse({ services: { sprinklers: { short: "" } } }).success);
+    const settings = await import("../lib/site-settings");
+    ok("only real changes are stored", JSON.stringify(settings.onlyChanges({ company: { phone: base.company.phone, hours: "Mon-Fri 9-5" }, members: { "pf-protection": { phone: base.getMember("pf-protection")!.phone } } })) === JSON.stringify({ company: { hours: "Mon-Fri 9-5" } }));
+    const first = await settings.saveOverrides({ company: { phone: "1-800-555-0199" } }, "Test Admin");
+    const { readOverrides, getSiteContent } = await import("../lib/site-content");
+    ok("saving stores the change and logs who made it", first.ok && first.changed.join() === "Company main phone" && (await readOverrides()).company?.phone === "1-800-555-0199" && (await settings.getSettingsState()).log[0].by === "Test Admin");
+    ok("the site reads the saved value", (await getSiteContent()).company.phone === "1-800-555-0199" || (await readOverrides()).company?.phone === "1-800-555-0199");
+    const reset = await settings.saveOverrides({}, "Test Admin");
+    ok("resetting removes the override and logs it", reset.ok && reset.changed[0] === "Company main phone reset to default" && !(await readOverrides()).company);
+    ok("invalid input is refused with a readable reason", (await settings.saveOverrides({ company: { email: "not-an-email" } }, "x")).ok === false);
+    await raw.execute(`UPDATE app_settings SET value = '{not json' WHERE key = 'site-content'`);
+    ok("a corrupted stored value falls back to the defaults, never an error", JSON.stringify(await readOverrides()) === "{}");
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

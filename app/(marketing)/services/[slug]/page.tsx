@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { services, getService, getMember, company } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 
 export function generateStaticParams() {
   return services.map((s) => ({ slug: s.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { company, getService } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const service = getService(slug);
   if (!service) return {};
@@ -23,6 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function ServiceDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { company, services, getMember, getService } = await getSiteContent(); // live phones, hours, offices and service text
+
   const { slug } = await params;
   const service = getService(slug);
   if (!service) notFound();
