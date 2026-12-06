@@ -60,6 +60,15 @@ const cm = buildMetrics([L({ source: "Search", status: "booked" }), L({ source: 
 ok("channels ranked with booked rate", cm.channels[0].label === "Search" && cm.channels[0].leads === 2 && cm.channels[0].bookedPct === 50, JSON.stringify(cm.channels));
 ok("leads without a source are shown as not recorded", cm.channels.some((c) => c.label === "Not recorded" && c.leads === 1));
 ok("lost reasons use readable labels and count unrecorded", cm.lostReasons.some((r) => r.label === "Price too high" && r.n === 1) && cm.lostReasons.some((r) => r.label === "Not recorded" && r.n === 1) && cm.lostCount === 2);
+
+console.log("weekly trend series:");
+const tr = buildMetrics(
+  [L({ createdAt: d("2026-12-08T15:00:00Z"), status: "booked", valueCents: 100000, firstContactedAt: d("2026-12-08T15:30:00Z") }), L({ createdAt: d("2026-12-01T15:00:00Z"), firstContactedAt: d("2026-12-01T18:00:00Z") }), L({ createdAt: d("2026-11-10T15:00:00Z") })],
+  [], now, 30);
+const last = tr.series[11], prev = tr.series[10];
+ok("this week: booked, value, reply time and within-2h", last.booked === 1 && last.valueCents === 100000 && last.avgReplyMin === 30 && last.slaPct === 100, JSON.stringify(last));
+ok("last week: 3h reply misses the 2h target", prev.avgReplyMin === 180 && prev.slaPct === 0, JSON.stringify(prev));
+ok("a week with nothing to measure is null, not zero", tr.series[0].avgReplyMin === null && tr.series[0].slaPct === null);
 const empty = buildMetrics([], [], now, 30);
 ok("empty data does not divide by zero", empty.demand.afterHoursPct === null && empty.demand.chatToRequestPct === null && empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
 console.log(failed ? `\nmetrics: ${failed} failed` : "\nmetrics: all checks passed");

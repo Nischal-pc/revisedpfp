@@ -47,12 +47,26 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
     return businessMinutes(l.createdAt, now, provincesFor(l.memberSlug)) >= limit;
   }).length;
 
+  const limitFor = (l: MLead) => SLA.warnHours * 60 * (l.urgent ? SLA.urgentFactor : 1);
+
   // Weekly trend, oldest first, always `weeks` buckets so quiet weeks show as zero.
   const thisWeek = weekStart(now);
   const series = Array.from({ length: weeks }, (_, i) => {
     const start = thisWeek - (weeks - 1 - i) * WEEK;
     const within = (d: Date) => d.getTime() >= start && d.getTime() < start + WEEK;
-    return { weekStart: new Date(start).toISOString().slice(0, 10), leads: real.filter((l) => within(l.createdAt)).length, chats: sessions.filter((s) => within(s.startedAt)).length };
+    const wl = real.filter((l) => within(l.createdAt));
+    const replied = wl.filter((l) => l.firstContactedAt);
+    const rw = replied.map((l) => businessMinutes(l.createdAt, l.firstContactedAt!, provincesFor(l.memberSlug)));
+    return {
+      weekStart: new Date(start).toISOString().slice(0, 10),
+      leads: wl.length,
+      chats: sessions.filter((s) => within(s.startedAt)).length,
+      booked: wl.filter((l) => l.status === "booked").length,
+      valueCents: wl.filter((l) => l.status === "booked").reduce((a, l) => a + (l.valueCents ?? 0), 0),
+      // null = nothing to measure that week (not zero), so the trend line has a gap instead of a false dip
+      avgReplyMin: rw.length ? Math.round(rw.reduce((a, b) => a + b, 0) / rw.length) : null,
+      slaPct: replied.length ? Math.round((replied.filter((l, i) => rw[i] <= limitFor(l)).length / replied.length) * 100) : null,
+    };
   });
 
   const byMember = new Map<string, { name: string; leads: number; booked: number }>();
@@ -68,7 +82,6 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
   const topics = new Map<string, number>();
   for (const s of curSessions) for (const lb of s.labels) if (TOPICS[lb]) topics.set(TOPICS[lb], (topics.get(TOPICS[lb]) ?? 0) + 1);
 
-  const limitFor = (l: MLead) => SLA.warnHours * 60 * (l.urgent ? SLA.urgentFactor : 1);
   const withinSla = contacted.filter((l, i) => waits[i] <= limitFor(l)).length;
   const sorted = [...waits].sort((a, b) => a - b);
   const medianFirstContactMin = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : null;
