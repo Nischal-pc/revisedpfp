@@ -30,6 +30,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Icon } from "@/components/icon";
+import { LeadAnalytics } from "@/components/admin/lead-analytics";
 import type { Job } from "@/lib/jobs/types";
 
 interface Post {
@@ -220,6 +221,8 @@ export default function AdminDashboardPage() {
             Post new jobs & articles, manage existing entries, and monitor website content in real time.
           </p>
         </div>
+
+        <LeadAnalytics />
 
         {/* Overview Stats Cards */}
         <div className="grid gap-4 mb-8 sm:grid-cols-2 lg:grid-cols-4">
