@@ -1,0 +1,16 @@
+import { csvCell, toCsv } from "../lib/csv";
+let failed = 0;
+const ok = (n: string, c: boolean, x = "") => { console.log(`  ${c ? "PASS" : "FAIL"} ${n}${c ? "" : " " + x}`); if (!c) failed++; };
+ok("plain text is untouched", csvCell("Jane Doe") === "Jane Doe");
+ok("commas, quotes and newlines are wrapped and escaped", csvCell('a,"b"\nc') === '"a,""b""\nc"');
+ok("null and undefined are empty", csvCell(null) === "" && csvCell(undefined) === "");
+ok("dates are ISO", csvCell(new Date("2026-12-09T18:00:00Z")) === "2026-12-09T18:00:00.000Z");
+ok("formulas are neutralised", csvCell("=HYPERLINK(\"http://x\")").startsWith("\"'=") || csvCell("=1+1") === "'=1+1");
+ok("every formula starter is neutralised", ["=1", "+SUM(1)", "-1", "@SUM(A1)", "\tx", "\rx"].every((s) => csvCell(s).replace(/^"/, "").startsWith("'")));
+ok("international phone numbers keep their +", csvCell("+1 (973) 303-7163") === "+1 (973) 303-7163");
+ok("but a + that starts a formula is still neutralised", csvCell("+1+cmd|' /C calc'!A0").replace(/^"/, "").startsWith("'") && csvCell("+SUM(1)").startsWith("'"));
+ok("a minus in the middle is fine", csvCell("306-555-0101") === "306-555-0101");
+const csv = toCsv(["A", "B"], [["x", "y,z"], [1, null]]);
+ok("BOM, header, CRLF rows", csv.startsWith("\uFEFFA,B\r\n") && csv.endsWith("1,\r\n") && csv.includes('x,"y,z"\r\n'));
+console.log(failed ? `\ncsv: ${failed} failed` : "\ncsv: all checks passed");
+process.exit(failed ? 1 : 0);
