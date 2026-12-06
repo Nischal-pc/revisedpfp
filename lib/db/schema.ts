@@ -108,6 +108,9 @@ export const leads = sqliteTable("leads", {
   assignedTo: text("assigned_to"), // user id of the coordinator working this lead
   assignedAt: integer("assigned_at", { mode: "timestamp" }),
   firstContactedAt: integer("first_contacted_at", { mode: "timestamp" }), // when someone first reached the customer
+  source: text("source"), // channel the customer arrived through (lib/source.ts)
+  sourceDetail: text("source_detail"), // campaign name or referring site
+  lostReason: text("lost_reason"), // why a closed lead was lost (lib/source.ts LOST_REASONS)
   valueCents: integer("value_cents"), // job value in cents, entered by a coordinator once booked
   buildingType: text("building_type"),
   systems: text("systems", { mode: "json" }).notNull().$type<string[]>().default([]),

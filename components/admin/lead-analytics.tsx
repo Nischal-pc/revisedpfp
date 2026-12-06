@@ -234,6 +234,18 @@ export function LeadAnalytics() {
               <p className="mt-3 text-xs text-muted-foreground">Anything over 7 days is a lead that may be lost.</p>
             </div>
           </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>How customers found you</p>
+              <Bars rows={m.channels.map((c) => ({ label: c.label, n: c.leads, extra: `${c.booked} booked${c.bookedPct !== null ? ` (${c.bookedPct}%)` : ""}` }))} empty="No requests in this period." />
+              <p className="mt-3 text-xs text-muted-foreground">Recorded from the page a visitor first landed on. Earlier requests show as &quot;Not recorded&quot;.</p>
+            </div>
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>Why leads are lost</p>
+              <Bars rows={m.lostReasons} empty="No closed leads in this period." />
+              <p className="mt-3 text-xs text-muted-foreground">{m.lostCount ? "Pick a reason when you close a lead to see this fill in." : "Close a lead and pick a reason to start tracking this."}</p>
+            </div>
+          </div>
           <div className="grid gap-4 lg:grid-cols-4">
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Services requested</p><Bars rows={m.demand.services} empty="No data yet." /></div>
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Top cities</p><Bars rows={m.demand.cities} empty="No data yet." /></div>

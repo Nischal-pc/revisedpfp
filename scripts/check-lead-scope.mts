@@ -245,6 +245,23 @@ try {
     ok("negative or non-numeric values are ignored", (await getLead(vl!))?.valueCents === 450050);
     await updateLead(vl!, { value: null });
     ok("null clears it", (await getLead(vl!))?.valueCents === null);
+
+    console.log("source and lost reason:");
+    const { classifySource } = await import("../lib/source");
+    const cs = (a: object) => classifySource(a, "example.com").channel;
+    ok("search engines are Search", cs({ referrer: "https://www.google.com/search?q=x" }) === "Search");
+    ok("social sites are Social", cs({ referrer: "https://l.facebook.com/" }) === "Social" && cs({ utmSource: "instagram" }) === "Social");
+    ok("utm medium cpc is Paid ads even from Google", cs({ referrer: "https://google.com", utmMedium: "cpc" }) === "Paid ads");
+    ok("other sites are Referral, none is Direct, our own site is ignored", cs({ referrer: "https://partner.ca/x" }) === "Referral" && cs({}) === "Direct" && cs({ referrer: "https://www.example.com/about" }) === "Direct");
+    ok("garbage in does not crash", cs({ referrer: "not a url", utmMedium: 7 as never }) === "Direct" && cs(undefined as never) === "Direct");
+    const sl = await createLead({ kind: "service", name: "Src", phone: "306-555-0501", city: "Winnipeg", source: "Search", sourceDetail: "google.com" });
+    ok("source is stored on the lead", (await getLead(sl!))?.source === "Search" && (await getLead(sl!))?.sourceDetail === "google.com");
+    await updateLead(sl!, { status: "closed", lostReason: "price" });
+    ok("a known lost reason is stored", (await getLead(sl!))?.lostReason === "price");
+    await updateLead(sl!, { lostReason: "made-up" });
+    ok("an unknown lost reason is ignored", (await getLead(sl!))?.lostReason === "price");
+    await updateLead(sl!, { lostReason: null });
+    ok("lost reason can be cleared", (await getLead(sl!))?.lostReason === null);
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

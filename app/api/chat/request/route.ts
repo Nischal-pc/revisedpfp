@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clip, isEmail, sendServiceRequest } from "@/lib/contact";
 import { createLead, leadUrl, validSessionId } from "@/lib/leads";
+import { classifySource } from "@/lib/source";
 
 // Posted by the request card inside the chat. Contact details come straight here from the
 // visitor's browser and never pass through the AI model (Gemini free-tier terms: no personal data).
@@ -50,7 +51,9 @@ export async function POST(req: Request) {
     .join("\n");
 
   // Save first so the office email can link straight to it; a database hiccup still sends the email.
+  const src = classifySource(body.attribution as never, new URL(req.url).hostname.replace(/^www\./, ""));
   const leadId = await createLead({
+    source: src.channel, sourceDetail: src.detail,
     kind,
     sessionId: validSessionId(body.sessionId),
     urgent: /\[Out of service\]/.test(deficiencies),

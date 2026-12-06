@@ -4,6 +4,7 @@
 // is posted straight to our own API routes from the browser and never sent to the AI model.
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
+import { getAttribution } from "@/lib/source";
 import { AlertTriangle, BellRing, Check, ClipboardList, Phone, Send } from "lucide-react";
 import { company } from "@/lib/site-data";
 
@@ -173,6 +174,7 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
       systems: prefill.systems ?? [],
       deficiencies: prefill.deficiencies,
       website: f.get("website"),
+      attribution: getAttribution(),
     });
     if (ok) {
       setSentName(String(f.get("name") ?? "").trim().split(/\s+/)[0] || undefined);
