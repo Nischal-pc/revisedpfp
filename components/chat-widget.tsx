@@ -19,13 +19,19 @@ const STARTERS = [
 
 // One-time greeting above the launcher, matched to the page so it reads as help, not a pop-up.
 const TEASER_KEY = "fpsc-teaser-seen";
-function teaserFor(pathname: string): { text: string; ask: string } {
+type Teaser = { text: string; chips: string[] };
+function teaserFor(pathname: string): Teaser {
   const slug = pathname.match(/^\/services\/([^/]+)/)?.[1];
   const svc = slug ? services.find((s) => s.slug === slug) : undefined;
-  if (svc) return { text: `Is an inspection due for your ${svc.name.toLowerCase()}? I can check in seconds.`, ask: `Is an inspection due for my ${svc.name.toLowerCase()}?` };
-  if (pathname.startsWith("/service-areas") || pathname.startsWith("/locations")) return { text: "Not sure which local team covers you? Tell me your city.", ask: "Who serves my city?" };
-  if (pathname.startsWith("/contact")) return { text: "Prefer to chat? I can book an inspection for you here.", ask: "Book an inspection" };
-  return { text: "Need an inspection date or a quote? Ask me, I answer instantly.", ask: "Are our inspections due?" };
+  if (svc)
+    return {
+      text: `Looking after ${svc.name.toLowerCase()}? I can tell you when the next inspection is due, or book one.`,
+      chips: [`Is an inspection due for my ${svc.name.toLowerCase()}?`, "Book an inspection", "Get a quote"],
+    };
+  if (pathname.startsWith("/service-areas") || pathname.startsWith("/locations"))
+    return { text: "Tell me your city and I'll connect you with the local team that serves it.", chips: ["Who serves my city?", "Book an inspection"] };
+  if (pathname.startsWith("/contact")) return { text: "Prefer to chat? I can book an inspection or get you a quote right here.", chips: ["Book an inspection", "Get a quote"] };
+  return { text: "Hi there. Need an inspection booked, a due date checked or a quote?", chips: ["Book an inspection", "Is my system due?", "Get a quote"] };
 }
 
 // Offered after an answer: the next step a building manager actually takes.
@@ -145,7 +151,15 @@ export function ChatWidget() {
   // The panel stays mounted while it folds away; `closing` drives the exit, then it unmounts.
   const [closing, setClosing] = useState(false);
   const hasOpened = useRef(false);
-  const [teaser, setTeaser] = useState<{ text: string; ask: string } | null>(null);
+  const [teaser, setTeaser] = useState<Teaser | null>(null);
+  // A short "typing..." beat before the message lands: it reads as a person, not a pop-up.
+  const [teaserTyping, setTeaserTyping] = useState(true);
+  useEffect(() => {
+    if (!teaser) return;
+    setTeaserTyping(true);
+    const t = window.setTimeout(() => setTeaserTyping(false), 1100);
+    return () => window.clearTimeout(t);
+  }, [teaser]);
   // How many messages came back from storage: those are already part of the conversation, so they
   // should not fly in one by one when the panel is next opened. Anything after them is new.
   const restoredCount = useRef(0);
@@ -275,8 +289,20 @@ export function ChatWidget() {
       seen = true;
     }
     if (seen || hasOpened.current) return;
-    const show = window.setTimeout(() => setTeaser(teaserFor(pathname)), 9000);
-    return () => window.clearTimeout(show);
+    // Show on intent: once they scroll past the first screen (they are reading), or after 7s.
+    let done = false;
+    const show = () => {
+      if (done) return;
+      done = true;
+      setTeaser(teaserFor(pathname));
+    };
+    const timer = window.setTimeout(show, 7000);
+    const onScroll = () => window.scrollY > window.innerHeight * 0.6 && show();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [open, pathname]);
 
   const dismissTeaser = () => {
@@ -369,26 +395,49 @@ export function ChatWidget() {
     <>
       {teaser && !open && (
         <div
-          role="status"
-          className="fx-chat-teaser fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+5.25rem)] right-[max(1.25rem,env(safe-area-inset-right))] z-50 w-[min(18rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-border bg-card p-4 pr-10 text-sm text-card-foreground shadow-[0_18px_44px_-16px_oklch(0.2_0.02_260/0.4)]"
+          role="dialog"
+          aria-label={`Message from the ${company.shortName} assistant`}
+          className="fx-chat-teaser fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+5.5rem)] right-[max(1.25rem,env(safe-area-inset-right))] z-50 w-[min(20rem,calc(100vw-2.5rem))]"
         >
-          <div className="mb-2 flex items-center gap-2">
-            <span className="grid size-7 place-items-center rounded-full bg-secondary">
-              {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
-              <img src={company.logo} alt="" className="size-4" />
-            </span>
-            <span className="text-xs font-semibold text-foreground">{company.shortName} Assistant</span>
-            {live && <span className="text-xs text-muted-foreground">· online</span>}
+          <div className="relative rounded-2xl rounded-br-md border border-border bg-card p-4 pr-10 text-card-foreground shadow-[0_22px_50px_-18px_oklch(0.2_0.02_260/0.45)]">
+            <div className="mb-2.5 flex items-center gap-2.5">
+              <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-secondary">
+                {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
+                <img src={company.logo} alt="" className="size-5" />
+                {live && <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-success-signal ring-2 ring-card" aria-hidden />}
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-sm font-semibold text-foreground">{company.shortName} Assistant</span>
+                <span className="block text-xs text-muted-foreground">{live ? "Online now · replies instantly" : "Replies instantly, day or night"}</span>
+              </span>
+            </div>
+            {teaserTyping ? (
+              <span className="flex h-10 items-center gap-1 pl-0.5" role="status" aria-label="Typing">
+                {[0, 150, 300].map((d) => <span key={d} className="fx-chat-dot size-1.5 rounded-full bg-muted-foreground" style={{ animationDelay: `${d}ms` }} />)}
+              </span>
+            ) : (
+              <p className="fx-chat-teaser-msg text-sm leading-snug text-foreground">{teaser.text}</p>
+            )}
+            <button type="button" onClick={dismissTeaser} aria-label="Dismiss" className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${focus}`}>
+              <X className="size-4" />
+            </button>
           </div>
-          <button type="button" onClick={() => openChat(teaser.ask)} className={`block text-left leading-snug ${focus}`}>
-            {teaser.text}
-            <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary">
-              Ask now <ArrowRight className="size-3.5" aria-hidden />
-            </span>
-          </button>
-          <button type="button" onClick={dismissTeaser} aria-label="Dismiss" className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${focus}`}>
-            <X className="size-4" />
-          </button>
+          {/* One tap starts the conversation: the biggest lift in chat engagement is not having to type first */}
+          {!teaserTyping && (
+            <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+              {teaser.chips.map((c, i) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => openChat(c)}
+                  style={{ "--i": i } as React.CSSProperties}
+                  className={`fx-chat-chip rounded-full border border-primary/40 bg-card px-3.5 py-2 text-sm font-semibold text-primary shadow-sm transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground pointer-coarse:py-2.5 ${focus}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       <button
