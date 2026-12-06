@@ -117,17 +117,15 @@ export default function AdminDashboardPage() {
     try {
       await signOut({
         fetchOptions: {
-          onSuccess: async () => {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-            router.push("/portal/admin/signin");
-            router.refresh();
+          onSuccess: () => {
+            // Full page load: the signed-in state just changed (see the sign-in page).
+            window.location.assign("/portal/admin/signin");
           },
         },
       });
     } catch (err) {
       console.error("Sign out error:", err);
-      router.push("/portal/admin/signin");
-      router.refresh();
+      window.location.assign("/portal/admin/signin");
     } finally {
       setIsLoading(false);
     }
