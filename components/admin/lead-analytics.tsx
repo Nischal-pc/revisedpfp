@@ -33,12 +33,36 @@ export function SectionHead({ n, title, children }: { n: string; title: string; 
   );
 }
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: "bad" | "good" }) {
+/** Tiny 12-week line. Gaps (null) are left as gaps, so a week with nothing to measure is not drawn as a drop to zero. */
+function Spark({ values, label }: { values: (number | null)[]; label: string }) {
+  const W = 96, H = 26, pad = 3;
+  const nums = values.filter((v): v is number => v !== null);
+  if (nums.length < 2) return null; // one point is not a trend
+  const lo = Math.min(...nums), hi = Math.max(...nums), span = hi - lo || 1;
+  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2);
+  const y = (v: number) => H - pad - ((v - lo) / span) * (H - pad * 2);
+  const segs: string[] = [];
+  let cur: string[] = [];
+  values.forEach((v, i) => {
+    if (v === null) { if (cur.length) segs.push(cur.join(" ")); cur = []; } else cur.push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  });
+  if (cur.length) segs.push(cur.join(" "));
+  const lastI = values.length - 1 - [...values].reverse().findIndex((v) => v !== null);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 h-7 w-full max-w-[7.5rem] text-muted-foreground" role="img" aria-label={`${label}: 12 weeks, from ${nums[0]} to ${nums[nums.length - 1]}`}>
+      {segs.map((pts, i) => <polyline key={i} points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />)}
+      <circle cx={x(lastI)} cy={y(values[lastI] as number)} r="2.5" className="fill-primary" />
+    </svg>
+  );
+}
+
+function Kpi({ label, value, sub, tone, trend }: { label: string; value: string; sub?: React.ReactNode; tone?: "bad" | "good"; trend?: (number | null)[] }) {
   return (
     <div className={`border border-border border-t-2 bg-background p-4 ${tone === "bad" ? "border-t-primary" : tone === "good" ? "border-t-success" : "border-t-foreground"}`}>
       <p className={meta}>{label}</p>
       <p className={`mt-2 font-display text-4xl font-bold tabular-nums leading-none ${tone === "bad" ? "text-primary" : tone === "good" ? "text-success" : "text-foreground"}`}>{value}</p>
       {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
+      {trend && <Spark values={trend} label={label} />}
     </div>
   );
 }
@@ -230,15 +254,15 @@ export function LeadAnalytics() {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <Kpi label="Requests" value={String(m.leads)} sub={<Delta now={m.leads} prev={m.leadsPrev} />} />
-            <Kpi label="Booked" value={String(m.booked)} tone={m.booked ? "good" : undefined} sub={m.bookedRate === null ? "no requests yet" : `${m.bookedRate}% of requests`} />
-            <Kpi label="Avg. time to first reply" value={m.avgFirstContactMin === null ? "n/a" : formatWait(m.avgFirstContactMin)} sub="office hours only" />
+            <Kpi label="Requests" trend={m.series.map((w) => w.leads)} value={String(m.leads)} sub={<Delta now={m.leads} prev={m.leadsPrev} />} />
+            <Kpi label="Booked" trend={m.series.map((w) => w.booked)} value={String(m.booked)} tone={m.booked ? "good" : undefined} sub={m.bookedRate === null ? "no requests yet" : `${m.bookedRate}% of requests`} />
+            <Kpi label="Avg. time to first reply" trend={m.series.map((w) => w.avgReplyMin)} value={m.avgFirstContactMin === null ? "n/a" : formatWait(m.avgFirstContactMin)} sub="office hours only" />
             <Kpi label="Win rate" value={m.winRate === null ? "n/a" : `${m.winRate}%`} sub="booked of booked + closed" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <Kpi label="Booked value" value={m.valuedCount ? money(m.bookedValueCents) : "n/a"} tone={m.valuedCount ? "good" : undefined} sub={m.unvaluedBooked ? `${m.unvaluedBooked} booked lead${m.unvaluedBooked > 1 ? "s" : ""} have no value yet` : m.valuedCount ? `${m.valuedCount} booked job${m.valuedCount > 1 ? "s" : ""}` : "add a job value on booked leads"} />
+            <Kpi label="Booked value" trend={m.series.map((w) => (w.valueCents ? w.valueCents / 100 : null))} value={m.valuedCount ? money(m.bookedValueCents) : "n/a"} tone={m.valuedCount ? "good" : undefined} sub={m.unvaluedBooked ? `${m.unvaluedBooked} booked lead${m.unvaluedBooked > 1 ? "s" : ""} have no value yet` : m.valuedCount ? `${m.valuedCount} booked job${m.valuedCount > 1 ? "s" : ""}` : "add a job value on booked leads"} />
             <Kpi label="Avg. job value" value={m.avgValueCents === null ? "n/a" : money(m.avgValueCents)} sub="booked leads with a value" />
-            <Kpi label="Replied within 2h" value={m.slaPct === null ? "n/a" : `${m.slaPct}%`} tone={m.slaPct !== null && m.slaPct < 80 ? "bad" : undefined} sub={m.medianFirstContactMin === null ? "office hours" : `median ${formatWait(m.medianFirstContactMin)}, office hours`} />
+            <Kpi label="Replied within 2h" trend={m.series.map((w) => w.slaPct)} value={m.slaPct === null ? "n/a" : `${m.slaPct}%`} tone={m.slaPct !== null && m.slaPct < 80 ? "bad" : undefined} sub={m.medianFirstContactMin === null ? "office hours" : `median ${formatWait(m.medianFirstContactMin)}, office hours`} />
             <Kpi label="Inspections due" value={String(m.renewals.d30)} sub={`next 30 days · ${m.renewals.d60} in 60`} />
           </div>
           <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
