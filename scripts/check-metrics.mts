@@ -3,10 +3,10 @@ let failed = 0;
 const ok = (n: string, c: boolean, x = "") => { console.log(`  ${c ? "PASS" : "FAIL"} ${n}${c ? "" : " " + x}`); if (!c) failed++; };
 const now = new Date("2026-12-09T18:00:00Z"); // Wednesday
 const d = (s: string) => new Date(s);
-const L = (o: object) => ({ kind: "service", status: "new", urgent: false, createdAt: d("2026-12-08T15:00:00Z"), updatedAt: d("2026-12-08T15:00:00Z"), firstContactedAt: null, memberSlug: "parkland-fire-protection", assignedTo: null, valueCents: null, ...o });
+const L = (o: object) => ({ kind: "service", status: "new", urgent: false, createdAt: d("2026-12-08T15:00:00Z"), updatedAt: d("2026-12-08T15:00:00Z"), firstContactedAt: null, memberSlug: "parkland-fire-protection", assignedTo: null, valueCents: null, city: "Yorkton", systems: ["Fire Alarm"], buildingType: "Office", ...o });
 const m = buildMetrics(
   [L({}), L({ status: "booked", firstContactedAt: d("2026-12-08T15:30:00Z"), valueCents: 450000, assignedTo: "u1" }), L({ kind: "reminder" }), L({ createdAt: d("2026-11-20T15:00:00Z") }), L({ memberSlug: null })],
-  [{ startedAt: d("2026-12-08T10:00:00Z"), hasLead: true, labels: ["out-of-service"] }, { startedAt: d("2026-12-09T10:00:00Z"), hasLead: false, labels: [] }],
+  [{ startedAt: d("2026-12-08T10:00:00Z"), hasLead: true, labels: ["out-of-service"], firstPage: "/services/sprinklers", turns: 4 }, { startedAt: d("2026-12-09T10:00:00Z"), hasLead: false, labels: [], firstPage: "/services/sprinklers/", turns: 2 }],
   now, 30, { names: new Map([["u1", "Ana"]]), renewals: { d30: 2, d60: 3 } });
 ok("reminders are not counted as requests", m.leads === 4, String(m.leads));
 ok("previous period counted separately", m.leadsPrev === 0, String(m.leadsPrev));
@@ -29,7 +29,22 @@ ok("win rate = booked / (booked + closed)", buildMetrics([L({ status: "booked" }
 ok("workload per coordinator uses names", m.workload.length === 1 && m.workload[0].name === "Ana" && m.workload[0].booked === 1);
 ok("source mix", m.bySource.some((x) => x.label === "Chat service request" && x.n === 4));
 ok("renewals pass through", m.renewals.d30 === 2 && m.renewals.d60 === 3);
+
+console.log("demand metrics:");
+const dm = buildMetrics(
+  [L({ createdAt: d("2026-12-08T15:00:00Z") }), L({ createdAt: d("2026-12-05T03:00:00Z"), urgent: true, systems: ["Sprinklers", "Fire Alarm"], city: "Calgary" }), L({ createdAt: d("2026-11-30T15:00:00Z") })],
+  [{ startedAt: d("2026-12-08T10:00:00Z"), hasLead: true, labels: [], firstPage: "/", turns: 4 }, { startedAt: d("2026-12-08T11:00:00Z"), hasLead: false, labels: [], firstPage: null, turns: 2 }],
+  now, 30).demand;
+// Dec 8 15:00Z is Tue 09:00 in SK (open); Dec 5 03:00Z is Fri evening 21:00 in SK (closed).
+ok("heatmap places requests in the lead's local day and hour", dm.heat[1][9] === 1 && dm.heat[4][21] === 1, JSON.stringify([dm.heat[1][9], dm.heat[4][21]]));
+ok("after-hours share counts requests outside office hours", dm.afterHoursPct === 33, String(dm.afterHoursPct));
+ok("urgent share", dm.urgentPct === 33);
+ok("pipeline aging buckets open leads by age", dm.pipeline.reduce((a, b) => a + b.n, 0) === 3 && dm.pipeline[3].n === 1, JSON.stringify(dm.pipeline));
+ok("services are counted per system, most asked first", dm.services[0].label === "Fire Alarm" && dm.services[0].n === 3);
+ok("cities and building types ranked", dm.cities[0].label === "Yorkton" && dm.cities[0].n === 2 && dm.buildings[0].label === "Office");
+ok("pages ignore trailing slash and missing page counts as home", m.demand.pages[0].label === "/services/sprinklers" && m.demand.pages[0].n === 2 && dm.pages[0].label === "/" && dm.pages[0].n === 2);
+ok("chat-to-request rate and average length", dm.chatToRequestPct === 50 && dm.avgChatTurns === 3);
 const empty = buildMetrics([], [], now, 30);
-ok("empty data does not divide by zero", empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
+ok("empty data does not divide by zero", empty.demand.afterHoursPct === null && empty.demand.chatToRequestPct === null && empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
 console.log(failed ? `\nmetrics: ${failed} failed` : "\nmetrics: all checks passed");
 process.exit(failed ? 1 : 0);

@@ -79,6 +79,29 @@ function Trend({ series }: { series: Metrics["series"] }) {
   );
 }
 
+/** Requests by weekday and hour (local to each lead). Darker = more. Office hours are boxed so after-hours demand stands out. */
+function Heatmap({ heat }: { heat: number[][] }) {
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const hours = Array.from({ length: 17 }, (_, i) => i + 6); // 6am to 10pm
+  const max = Math.max(1, ...heat.flat());
+  const cw = 30, ch = 22, W = 40 + hours.length * cw, H = 20 + 7 * ch;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="When requests arrive, by weekday and hour">
+      {hours.map((h, i) => (i % 2 === 0 ? <text key={h} x={40 + i * cw + cw / 2} y={12} textAnchor="middle" className="fill-muted-foreground text-xs">{h > 12 ? h - 12 : h}{h >= 12 ? "p" : "a"}</text> : null))}
+      {DAYS.map((d, r) => (
+        <g key={d}>
+          <text x={34} y={20 + r * ch + ch / 2 + 4} textAnchor="end" className="fill-muted-foreground text-xs">{d}</text>
+          {hours.map((h, i) => {
+            const n = heat[r][h];
+            return <rect key={h} x={40 + i * cw + 1} y={20 + r * ch + 1} width={cw - 2} height={ch - 2} className="fill-primary" fillOpacity={n ? 0.18 + 0.82 * (n / max) : 0.05}><title>{`${d} ${h}:00, ${n} request${n === 1 ? "" : "s"}`}</title></rect>;
+          })}
+        </g>
+      ))}
+      <rect x={40 + (8 - 6) * cw} y={20} width={9 * cw} height={5 * ch} fill="none" className="stroke-foreground" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 function Bars({ rows, empty }: { rows: { label: string; n: number; extra?: string }[]; empty: string }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
@@ -184,6 +207,29 @@ export function LeadAnalytics() {
               <p className={`${meta} mb-3`}>Requests by member company</p>
               <Bars rows={m.byMember.map((r) => ({ label: r.name, n: r.leads, extra: `${r.booked} booked` }))} empty="No requests in this period." />
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <Kpi label="After-hours requests" value={m.demand.afterHoursPct === null ? "n/a" : `${m.demand.afterHoursPct}%`} sub="nights and weekends, local time" />
+            <Kpi label="Urgent requests" value={m.demand.urgentPct === null ? "n/a" : `${m.demand.urgentPct}%`} sub="out-of-service systems" />
+            <Kpi label="Chats that become requests" value={m.demand.chatToRequestPct === null ? "n/a" : `${m.demand.chatToRequestPct}%`} sub="share of chats leaving details" />
+            <Kpi label="Avg. chat length" value={m.demand.avgChatTurns === null ? "n/a" : String(m.demand.avgChatTurns)} sub="messages per chat" />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>When requests arrive <span className="normal-case tracking-normal">(box = office hours)</span></p>
+              <Heatmap heat={m.demand.heat} />
+            </div>
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>Open leads by age</p>
+              <Bars rows={m.demand.pipeline} empty="Nothing open." />
+              <p className="mt-3 text-xs text-muted-foreground">Anything over 7 days is a lead that may be lost.</p>
+            </div>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-4">
+            <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Services requested</p><Bars rows={m.demand.services} empty="No data yet." /></div>
+            <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Top cities</p><Bars rows={m.demand.cities} empty="No data yet." /></div>
+            <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Building types</p><Bars rows={m.demand.buildings} empty="No data yet." /></div>
+            <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Pages that start chats</p><Bars rows={m.demand.pages} empty="No data yet." /></div>
           </div>
         </div>
       )}
