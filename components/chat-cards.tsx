@@ -30,6 +30,48 @@ export function chatSessionId(): string | undefined {
   }
 }
 
+/** Start the next visitor's chat fresh: a new id, so the next lead is not tied to this conversation. */
+export function clearChatSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // storage blocked: nothing to clear
+  }
+}
+
+export const CHAT_ASK_EVENT = "fpsc-chat-ask";
+export const CHAT_FINISH_EVENT = "fpsc-chat-finish";
+
+/**
+ * After a request goes through: confirm what happens next, then let the customer either keep
+ * talking or end cleanly. "That's all" thanks them, then the widget clears the conversation and
+ * folds away, so the next visitor on a shared device never sees this one's details.
+ */
+function FollowUp({ name }: { name?: string }) {
+  const [finishing, setFinishing] = useState(false);
+  if (finishing)
+    return <p className="my-2 text-sm text-muted-foreground" role="status">Thanks{name ? `, ${name}` : ""}. We'll be in touch soon. Closing this chat…</p>;
+  const btn = "min-h-9 border border-border bg-background px-3 text-sm font-semibold hover:border-foreground/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:min-h-11";
+  return (
+    <div className="my-2">
+      <p className="mb-2 text-sm">Is there anything else I can help with?</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btn} onClick={() => window.dispatchEvent(new Event(CHAT_ASK_EVENT))}>I have another question</button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => {
+            setFinishing(true);
+            window.setTimeout(() => window.dispatchEvent(new Event(CHAT_FINISH_EVENT)), 1800);
+          }}
+        >
+          That&apos;s all, thanks
+        </button>
+      </div>
+    </div>
+  );
+}
+
 async function post(url: string, body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -101,13 +143,17 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   const repair = prefill.kind === "repair";
+  const [sentName, setSentName] = useState<string | undefined>();
 
   if (state === "sent" || sentBefore)
     return (
-      <Sent>
-        <p className="font-semibold">Request sent to your local team.</p>
-        <p className="text-muted-foreground">They'll contact you within one business day. Urgent? Call {company.emergencyPhone}.</p>
-      </Sent>
+      <>
+        <Sent>
+          <p className="font-semibold">Request sent to your local team.</p>
+          <p className="text-muted-foreground">They'll contact you within one business day. Urgent? Call {company.emergencyPhone}.</p>
+        </Sent>
+        <FollowUp name={sentName} />
+      </>
     );
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -129,6 +175,7 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
       website: f.get("website"),
     });
     if (ok) {
+      setSentName(String(f.get("name") ?? "").trim().split(/\s+/)[0] || undefined);
       setState("sent");
       markSent(true);
     } else {

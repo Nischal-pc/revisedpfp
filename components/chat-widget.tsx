@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { ArrowDown, ArrowRight, ImagePlus, MessageSquare, Phone, RotateCw, Send, Square, WifiOff, X } from "lucide-react";
 import { company } from "@/lib/site-data";
 import { MAX_IMAGE_BYTES, shrinkImage } from "@/lib/shrink-image";
-import { chatSessionId, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
+import { CHAT_ASK_EVENT, CHAT_FINISH_EVENT, chatSessionId, clearChatSession, DeficiencyCard, ReminderCard, RequestCard, type Deficiency, type RequestPrefill } from "@/components/chat-cards";
 import { officeStatus } from "@/lib/office-hours";
 
 const STARTERS = [
@@ -160,6 +160,37 @@ export function ChatWidget() {
     }, 420);
   };
 
+  // End this conversation: clear the thread, its saved copy and the session id, so the next question
+  // or the next person starts clean and the next lead is not attached to this chat.
+  const resetChat = () => {
+    stop();
+    setMessages([]);
+    try {
+      sessionStorage.removeItem(CHAT_STORE);
+    } catch {
+      // storage blocked: nothing to remove
+    }
+    clearChatSession();
+    restoredCount.current = 0;
+    setInput("");
+    clearPhoto();
+  };
+
+  // Signals from the request card's "anything else?" buttons.
+  useEffect(() => {
+    const ask = () => send("I have another question");
+    const finish = () => {
+      resetChat();
+      closePanel();
+    };
+    window.addEventListener(CHAT_ASK_EVENT, ask);
+    window.addEventListener(CHAT_FINISH_EVENT, finish);
+    return () => {
+      window.removeEventListener(CHAT_ASK_EVENT, ask);
+      window.removeEventListener(CHAT_FINISH_EVENT, finish);
+    };
+  });
+
   // Keyboard and screen-reader users land in the panel when it opens and return to the
   // launcher when it closes, instead of being dropped on <body>.
   useEffect(() => {
@@ -283,9 +314,16 @@ export function ChatWidget() {
             </p>
           </div>
           {/* -m-1 keeps the enlarged tap area from pushing the header taller */}
-          <button onClick={closePanel} aria-label="Close chat" className={`-m-1 grid size-9 place-items-center rounded-sm text-secondary-foreground/80 transition-colors pointer-coarse:size-11 hover:bg-secondary-foreground/10 hover:text-secondary-foreground ${focus}`}>
-            <X className="size-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button onClick={resetChat} aria-label="Start a new chat" title="Start a new chat" className={`-m-1 grid size-9 place-items-center rounded-sm text-secondary-foreground/80 transition-colors pointer-coarse:size-11 hover:bg-secondary-foreground/10 hover:text-secondary-foreground ${focus}`}>
+                <RotateCw className="size-4" />
+              </button>
+            )}
+            <button onClick={closePanel} aria-label="Close chat" className={`-m-1 grid size-9 place-items-center rounded-sm text-secondary-foreground/80 transition-colors pointer-coarse:size-11 hover:bg-secondary-foreground/10 hover:text-secondary-foreground ${focus}`}>
+              <X className="size-5" />
+            </button>
+          </div>
         </div>
       </div>
 
