@@ -1,5 +1,7 @@
+"use client";
+
 import { Check, Phone } from "lucide-react";
-import { company } from "@/lib/site-data";
+import { useLiveCompany } from "@/components/site-contact";
 import type { TrackView } from "@/lib/track";
 
 const STEPS = [
@@ -13,6 +15,7 @@ const day = (iso: string | null) =>
 
 /** The customer's view of one request: where it is, when, and who to call. No personal details. */
 export function TrackStatus({ v }: { v: TrackView }) {
+  const company = useLiveCompany(); // live help-line numbers from the admin settings
   const order = { received: 0, contacted: 1, booked: 2, closed: 2 } as const;
   const at = order[v.status];
   const dates: Record<string, string | null> = { received: v.receivedAt, contacted: v.contactedAt, booked: v.status === "booked" ? v.updatedAt : null };

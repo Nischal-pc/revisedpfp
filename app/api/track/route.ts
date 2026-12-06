@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getLeadByRef } from "@/lib/leads";
 import { normalizeRef } from "@/lib/ref";
 import { contactMatches, toTrackView } from "@/lib/track";
+import { getSiteContent } from "@/lib/site-content";
 
 // Public status lookup. Needs the reference AND the email or phone on the request, rate limited,
 // and the same answer for "no such reference" and "details don't match" so it can't be used to
@@ -25,5 +26,5 @@ export async function POST(req: Request) {
   if (!ref) return NextResponse.json({ error: "That reference doesn't look right. It looks like FPSC-7K3M9Q." }, { status: 400 });
   const lead = await getLeadByRef(ref);
   if (!lead || !contactMatches(lead, contact)) return NextResponse.json({ error: NOT_FOUND }, { status: 404 });
-  return NextResponse.json({ view: toTrackView(lead) });
+  return NextResponse.json({ view: toTrackView(lead, (await getSiteContent()).members) });
 }

@@ -15,8 +15,8 @@ const FIRE_CODE: Record<ProvinceCode, string> = {
   MB: "Manitoba Fire Code",
 };
 
-export function provinceDetails(p: Province, now = new Date()) {
-  const localMembers = members.filter((m) => m.kind === "local" && m.provinceCodes.includes(p.code));
+export function provinceDetails(p: Province, now = new Date(), allMembers: typeof members = members) {
+  const localMembers = allMembers.filter((m) => m.kind === "local" && m.provinceCodes.includes(p.code));
   const provinceCities = cities.filter((c) => c.provinceCode === p.code);
   // Next four statutory holidays (offices closed), this year and next, so December still shows January.
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());

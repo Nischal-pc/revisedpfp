@@ -5,7 +5,8 @@ import { ArrowRight, CalendarOff, Clock, ExternalLink, MapPinned, Phone, ShieldA
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { Icon } from "@/components/icon";
-import { company, provinces, services } from "@/lib/site-data";
+import { company as siteCompany, provinces } from "@/lib/site-data";
+import { getSiteContent } from "@/lib/site-content";
 import { getProvinceBySlug, provinceDetails, provinceSlug } from "@/lib/provinces";
 
 // Re-render daily so the "next statutory holidays" list stays current without a redeploy.
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const p = getProvinceBySlug((await params).slug);
   if (!p) return {};
   return {
-    title: `Fire Protection in ${p.name} | ${company.name}`,
+    title: `Fire Protection in ${p.name} | ${siteCompany.name}`,
     description: `${p.overview} Inspections, testing and repairs for every fire protection system, booked through your local member.`,
   };
 }
@@ -29,7 +30,8 @@ const MEMBERS_WITH_PAGE = ["parkland-fire-protection"];
 export default async function ProvincePage({ params }: { params: Promise<{ slug: string }> }) {
   const p = getProvinceBySlug((await params).slug);
   if (!p) notFound();
-  const { localMembers, provinceCities, upcoming, zone, fireCode } = provinceDetails(p);
+  const { company, members, services } = await getSiteContent(); // live phones, offices and service text
+  const { localMembers, provinceCities, upcoming, zone, fireCode } = provinceDetails(p, new Date(), members);
   const others = provinces.filter((o) => o.code !== p.code);
 
   return (
