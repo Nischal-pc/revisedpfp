@@ -32,12 +32,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  // Already signed in + trying to reach sign-in/sign-up → redirect to dashboard
-  if (isPublicRoute && isAuthenticated) {
-    return NextResponse.redirect(
-      new URL(`${base}/dashboard`, request.url),
-    );
-  }
+  // A signed-in visitor opening the sign-in page is sent on by the admin layout, not here. This file
+  // can only see that a cookie EXISTS, not that the session behind it is valid. Redirecting on that
+  // alone looped forever for a stale or expired cookie: sign-in -> dashboard (cookie present), then
+  // the dashboard checks the session properly, finds it invalid and sends them back to sign-in.
 
   // Pass the pathname as a header so the server-side layout can read it
   const response = NextResponse.next();
