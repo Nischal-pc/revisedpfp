@@ -1,11 +1,16 @@
 // Offices are open Mon-Fri 8:00-17:00 local time (company.hours in site-data), closed on provincial statutory holidays.
-const ZONES = {
+export const ZONES = {
   BC: "America/Vancouver",
   AB: "America/Edmonton",
   SK: "America/Regina",
   MB: "America/Winnipeg",
 } as const;
-type Province = keyof typeof ZONES;
+export type Province = keyof typeof ZONES;
+
+/** Local opening and closing hour (24h). The one place these are written down: the chat's open/closed
+ *  status and the lead response timers both read them, so the two can never disagree. */
+export const OPEN_HOUR = 8;
+export const CLOSE_HOUR = 17;
 
 // Dates below are UTC-midnight Date objects used purely as calendar days.
 const day = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d));
@@ -56,7 +61,7 @@ export function officeStatus(now = new Date()) {
     const today = day(+parts.year, +parts.month, +parts.day).getTime();
     const holiday = statHolidays(province, +parts.year).find(([, dt]) => dt.getTime() === today)?.[0];
     const hour = Number(parts.hour);
-    const open = !holiday && !["Sat", "Sun"].includes(parts.weekday) && hour >= 8 && hour < 17;
+    const open = !holiday && !["Sat", "Sun"].includes(parts.weekday) && hour >= OPEN_HOUR && hour < CLOSE_HOUR;
     return { province, localTime: `${parts.weekday} ${parts.hour}:${parts.minute}`, open, holiday };
   });
 }

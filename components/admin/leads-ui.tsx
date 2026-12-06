@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, LogOut, Sparkles } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
+import { slaFor } from "@/lib/sla";
+import { REPLY_TEMPLATES, replyLink } from "@/lib/replies";
 
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em]";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -21,6 +23,41 @@ export function LocalTime({ iso, withDate = true }: { iso: string; withDate?: bo
       })}
       {today && withDate ? " today" : ""}
     </time>
+  );
+}
+
+/** How long a lead has waited for a first reply: grey, orange after 2h, red after 4h (office hours). */
+export function SlaBadge(p: { status: string; kind: string; urgent: boolean; createdAt: string; firstContactedAt: string | null; memberSlug: string | null }) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const s = slaFor({ ...p, createdAt: new Date(p.createdAt), firstContactedAt: p.firstContactedAt ? new Date(p.firstContactedAt) : null }, now ?? new Date(p.createdAt));
+  if (s.state === "none" || (s.state !== "done" && !now)) return null; // waiting states need the browser clock
+  const tone = { done: "text-muted-foreground", ok: "text-muted-foreground", warn: "border-warn text-warn", breach: "border-primary text-primary" }[s.state];
+  const prefix = s.state === "breach" ? "Overdue: " : s.state === "warn" ? "Slow: " : "";
+  return (
+    <span className={`inline-flex items-center border px-1.5 py-0.5 text-xs font-semibold ${s.state === "warn" || s.state === "breach" ? "" : "border-transparent px-0 font-normal"} ${tone}`}>
+      {prefix}{s.label}
+    </span>
+  );
+}
+
+/** Saved replies: opens a pre-filled email in the coordinator's mail app. */
+export function ReplyMenu({ lead, sender }: { lead: { name: string | null; email: string; systems: string[]; kind: string }; sender: string }) {
+  return (
+    <details className="relative">
+      <summary className={`inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 border border-border bg-background px-3 py-2 text-sm font-semibold ${focus}`}>Saved replies</summary>
+      <ul className="absolute left-0 z-20 mt-1 w-64 border border-border bg-background shadow-sm">
+        {REPLY_TEMPLATES.map((t) => (
+          <li key={t.id}>
+            <a href={replyLink(t, lead, sender)} className={`block px-3 py-2 text-sm hover:bg-muted ${focus}`}>{t.label}</a>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

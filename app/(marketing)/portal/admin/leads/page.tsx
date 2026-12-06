@@ -6,7 +6,7 @@ import { assignmentCounts, leadCounts, listChats, listLeads } from "@/lib/leads"
 import { loadStaff } from "@/lib/assignment";
 import { getStaffContext, isScoped, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, meta } from "@/components/admin/leads-view";
-import { LocalTime } from "@/components/admin/leads-ui";
+import { LocalTime, SlaBadge } from "@/components/admin/leads-ui";
 
 export const metadata: Metadata = { title: "Leads", robots: { index: false } };
 
@@ -145,6 +145,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       </p>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <SlaBadge status={l.status} kind={l.kind} urgent={l.urgent} createdAt={l.createdAt.toISOString()} firstContactedAt={l.firstContactedAt?.toISOString() ?? null} memberSlug={l.memberSlug} />
                       <LocalTime iso={l.createdAt.toISOString()} />
                       <StatusPill status={l.status} />
                     </div>

@@ -141,8 +141,9 @@ export async function listLeads(f: { status?: string; kind?: string; q?: string;
     .select()
     .from(leads)
     .where(where.length ? and(...where) : undefined)
-    // Urgent and new first, then newest.
-    .orderBy(desc(leads.urgent), sql`CASE ${leads.status} WHEN 'new' THEN 0 WHEN 'contacted' THEN 1 WHEN 'booked' THEN 2 ELSE 3 END`, desc(leads.createdAt))
+    // Urgent first, then by status. Among NEW leads the one waiting longest comes first (oldest
+    // uncontacted at the top); everything else is newest first.
+    .orderBy(desc(leads.urgent), sql`CASE ${leads.status} WHEN 'new' THEN 0 WHEN 'contacted' THEN 1 WHEN 'booked' THEN 2 ELSE 3 END`, sql`CASE WHEN ${leads.status} = 'new' THEN ${leads.createdAt} ELSE -${leads.createdAt} END`)
     .limit(f.limit ?? 200);
 }
 
