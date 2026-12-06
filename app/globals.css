@@ -40,6 +40,7 @@
   --color-background: var(--background);
   --color-rule: var(--rule);
   --color-success: var(--success);
+  --color-warn: var(--warn);
   --color-success-signal: var(--success-signal);
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: var(--radius);
@@ -74,6 +75,7 @@
   /* Pass/verified green. --success is ink for text and borders on paper; --success-signal is the
      status lamp, light enough to read on the charcoal header and the red launcher. */
   --success: oklch(0.45 0.12 155);
+  --warn: oklch(0.5 0.14 55); /* orange: waiting 2h+ for a first reply (lib/sla.ts) */
   --success-signal: oklch(0.75 0.17 155);
   /* Footage lighting, not brand colour: the embers drifting over the hero reel only. */
   --spark-core: oklch(0.9 0.14 70);

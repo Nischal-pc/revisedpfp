@@ -201,6 +201,19 @@ try {
     ok("'unassigned' returns only unclaimed leads", (await listLeads({ status: "all", assigned: "unassigned" }, all)).every((l) => l.assignedTo === null));
     const cnt = await assignmentCounts(all, ben.id);
     ok("counts match the lists", cnt.mine === (await listLeads({ status: "open", assigned: ben.id }, all)).length && cnt.unassigned === (await listLeads({ status: "open", assigned: "unassigned" }, all)).length);
+
+    console.log("ordering:");
+    await raw.execute(`DELETE FROM leads`);
+    const o1 = await createLead({ kind: "service", name: "Older", phone: "306-555-0201", city: "Winnipeg" });
+    const o2 = await createLead({ kind: "service", name: "Newer", phone: "306-555-0202", city: "Winnipeg" });
+    await raw.execute({ sql: `UPDATE leads SET created_at = created_at - 3600 WHERE id = ?`, args: [o1!] });
+    const newOrder = (await listLeads({ status: "new" }, all)).map((l) => l.name).join();
+    ok("new leads: the one waiting longest comes first", newOrder === "Older,Newer", newOrder);
+    await updateLead(o1!, { status: "closed" });
+    await updateLead(o2!, { status: "closed" });
+    await raw.execute({ sql: `UPDATE leads SET created_at = created_at - 3600 WHERE id = ?`, args: [o1!] });
+    const closedOrder = (await listLeads({ status: "closed" }, all)).map((l) => l.name).join();
+    ok("closed leads: newest first", closedOrder === "Newer,Older", closedOrder);
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

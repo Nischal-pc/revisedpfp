@@ -5,7 +5,7 @@ import { Mail, MessagesSquare, Phone } from "lucide-react";
 import { getChat, getLead } from "@/lib/leads";
 import { getStaffContext, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, Transcript, meta } from "@/components/admin/leads-view";
-import { AssignControl, LeadActions, LocalTime, SummaryButton } from "@/components/admin/leads-ui";
+import { AssignControl, LeadActions, LocalTime, ReplyMenu, SlaBadge, SummaryButton } from "@/components/admin/leads-ui";
 import { canWorkLead, loadStaff } from "@/lib/assignment";
 
 export const metadata: Metadata = { title: "Lead", robots: { index: false } };
@@ -46,6 +46,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className={`${meta} text-foreground`}>{KIND_LABEL[lead.kind]}</span>
               <LabelChips labels={[]} urgent={lead.urgent} />
+              <SlaBadge status={lead.status} kind={lead.kind} urgent={lead.urgent} createdAt={lead.createdAt.toISOString()} firstContactedAt={lead.firstContactedAt?.toISOString() ?? null} memberSlug={lead.memberSlug} />
               <span className="ml-auto text-xs text-muted-foreground">Received <LocalTime iso={lead.createdAt.toISOString()} /></span>
             </div>
             <div className="mb-4 flex flex-wrap gap-2">
@@ -59,6 +60,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                   <Mail className="size-4" aria-hidden /> Email
                 </a>
               )}
+              {lead.email && <ReplyMenu lead={{ name: lead.name, email: lead.email, systems: lead.systems, kind: lead.kind }} sender={ctx.name} />}
             </div>
             <dl>
               <Row label="Name">{lead.name}</Row>
