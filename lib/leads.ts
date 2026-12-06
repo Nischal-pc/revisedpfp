@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "crypto";
-import { and, desc, eq, inArray, like, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, lt, or, sql, type SQL } from "drizzle-orm";
 import { generateText } from "ai";
 import { google } from "@ai-sdk/google";
 import { db } from "@/lib/db";
@@ -9,6 +9,7 @@ import { chatMessages, chatSessions, leads, LEAD_KINDS, LEAD_STATUSES, type Lead
 import { servingMember, servingMemberSlug } from "@/lib/contact";
 import type { LeadScope } from "@/lib/staff";
 import { siteUrl } from "@/lib/email";
+import { autoAssign, canWorkLead, loadStaff, notifyAssigned } from "@/lib/assignment";
 
 /*
  * The coordinators' record of everything customers do on the site, kept in our own database
@@ -110,6 +111,8 @@ export async function createLead(l: {
       updatedAt: now,
     });
     if (l.sessionId) await db.update(chatSessions).set({ hasLead: true }).where(eq(chatSessions.id, l.sessionId));
+    // Hand it to someone straight away. Never throws, so a routing problem cannot lose the lead.
+    await autoAssign(id);
     return id;
   } catch (err) {
     console.error("Could not save lead", err);
@@ -119,10 +122,13 @@ export async function createLead(l: {
 
 export const leadUrl = (id: string) => `${siteUrl()}/portal/admin/leads/${id}`;
 
-export async function listLeads(f: { status?: string; kind?: string; q?: string; limit?: number }, scope?: LeadScope) {
+/** `assigned`: a user id, or "unassigned". Omit for everyone's leads. */
+export async function listLeads(f: { status?: string; kind?: string; q?: string; limit?: number; assigned?: string }, scope?: LeadScope) {
   await ensureDatabaseReady();
   const where: SQL[] = [];
   if (scope?.memberSlug) where.push(eq(leads.memberSlug, scope.memberSlug));
+  if (f.assigned === "unassigned") where.push(isNull(leads.assignedTo));
+  else if (f.assigned) where.push(eq(leads.assignedTo, f.assigned));
   if (f.status && (LEAD_STATUSES as readonly string[]).includes(f.status)) where.push(eq(leads.status, f.status as LeadStatus));
   if (f.status === "open") where.push(inArray(leads.status, ["new", "contacted"]));
   if (f.kind && (LEAD_KINDS as readonly string[]).includes(f.kind)) where.push(eq(leads.kind, f.kind as LeadKind));
@@ -166,13 +172,55 @@ export async function getLead(id: string, scope?: LeadScope) {
 
 export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean }, scope?: LeadScope) {
   await ensureDatabaseReady();
-  if (!(await getLead(id, scope))) return null; // out of scope reads as "not found", never as an edit
+  const current = await getLead(id, scope);
+  if (!current) return null; // out of scope reads as "not found", never as an edit
   const set: Partial<Lead> = { updatedAt: new Date() };
-  if (patch.status && (LEAD_STATUSES as readonly string[]).includes(patch.status)) set.status = patch.status;
+  if (patch.status && (LEAD_STATUSES as readonly string[]).includes(patch.status)) {
+    set.status = patch.status;
+    // The first time anyone moves a lead off "new" is when the customer was first reached. Stamped
+    // once and never overwritten: response-time reporting needs the FIRST touch, not the latest.
+    if (patch.status !== "new" && !current.firstContactedAt) set.firstContactedAt = new Date();
+  }
   if (typeof patch.notes === "string") set.notes = patch.notes.slice(0, 5000);
   if (typeof patch.urgent === "boolean") set.urgent = patch.urgent;
   await db.update(leads).set(set).where(eq(leads.id, id));
   return getLead(id, scope);
+}
+
+export type AssignResult =
+  | { ok: true; lead: Lead; notified: "sent" | "failed" | "none" }
+  | { ok: false; error: string };
+
+/**
+ * Give a lead to someone, or take it back with `assigneeId = null`.
+ * The assignee must be someone who may work the lead (see canWorkLead), so a Prairie coordinator
+ * cannot be handed a Phoenix customer by a stray request. Emails the assignee unless they assigned
+ * it to themselves.
+ */
+export async function assignLead(id: string, assigneeId: string | null, actor: { id: string; name: string }, scope?: LeadScope): Promise<AssignResult> {
+  await ensureDatabaseReady();
+  const lead = await getLead(id, scope);
+  if (!lead) return { ok: false, error: "Lead not found." };
+  if (assigneeId === null) {
+    await db.update(leads).set({ assignedTo: null, assignedAt: null, updatedAt: new Date() }).where(eq(leads.id, id));
+    return { ok: true, lead: (await getLead(id, scope))!, notified: "none" };
+  }
+  const assignee = (await loadStaff()).find((s) => s.id === assigneeId);
+  if (!assignee || !canWorkLead(assignee, lead)) return { ok: false, error: "That person cannot work this lead." };
+  const now = new Date();
+  await db.update(leads).set({ assignedTo: assignee.id, assignedAt: now, updatedAt: now }).where(eq(leads.id, id));
+  const fresh = (await getLead(id, scope))!;
+  const notified = assignee.id === actor.id ? "none" : await notifyAssigned(fresh, assignee, actor.name);
+  return { ok: true, lead: fresh, notified };
+}
+
+/** Open leads waiting on a particular person, and open leads nobody has picked up, within a scope. */
+export async function assignmentCounts(scope: LeadScope | undefined, userId: string) {
+  await ensureDatabaseReady();
+  const open = and(inArray(leads.status, ["new", "contacted"]), scope?.memberSlug ? eq(leads.memberSlug, scope.memberSlug) : undefined);
+  const [mine] = await db.select({ n: sql<number>`count(*)` }).from(leads).where(and(open, eq(leads.assignedTo, userId)));
+  const [unassigned] = await db.select({ n: sql<number>`count(*)` }).from(leads).where(and(open, isNull(leads.assignedTo)));
+  return { mine: Number(mine.n), unassigned: Number(unassigned.n) };
 }
 
 export async function listChats(f: { onlyWithoutLead?: boolean; limit?: number }, scope?: LeadScope) {

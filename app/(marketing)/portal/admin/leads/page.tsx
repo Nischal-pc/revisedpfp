@@ -2,14 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { AlertTriangle, MessagesSquare, Search } from "lucide-react";
-import { leadCounts, listChats, listLeads } from "@/lib/leads";
+import { assignmentCounts, leadCounts, listChats, listLeads } from "@/lib/leads";
+import { loadStaff } from "@/lib/assignment";
 import { getStaffContext, isScoped, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, meta } from "@/components/admin/leads-view";
 import { LocalTime } from "@/components/admin/leads-ui";
 
 export const metadata: Metadata = { title: "Leads", robots: { index: false } };
 
-type Search = { status?: string; kind?: string; q?: string; tab?: string };
+type Search = { status?: string; kind?: string; q?: string; tab?: string; assigned?: string };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -18,11 +19,17 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const scope = scopeOf(ctx);
   const tab = sp.tab === "chats" ? "chats" : "leads";
   const status = sp.status ?? "open";
-  const [counts, rows, chats] = await Promise.all([
+  // "me" is a shortcut in the URL; the query gets the real id.
+  const assignedParam = sp.assigned === "me" || sp.assigned === "unassigned" ? sp.assigned : undefined;
+  const assigned = assignedParam === "me" ? ctx.id : assignedParam;
+  const [counts, rows, chats, mineCounts, staff] = await Promise.all([
     leadCounts(scope),
-    tab === "leads" ? listLeads({ status: status === "all" ? undefined : status, kind: sp.kind, q: sp.q }, scope) : Promise.resolve([]),
+    tab === "leads" ? listLeads({ status: status === "all" ? undefined : status, kind: sp.kind, q: sp.q, assigned }, scope) : Promise.resolve([]),
     tab === "chats" ? listChats({ limit: 150 }, scope) : Promise.resolve([]),
+    assignmentCounts(scope, ctx.id),
+    loadStaff(),
   ]);
+  const names = new Map(staff.map((s) => [s.id, s.name]));
 
   const tabCls = (on: boolean) =>
     `inline-flex items-center gap-1.5 border-b-2 px-1 pb-2 text-sm font-semibold ${on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`;
@@ -62,7 +69,26 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
       {tab === "leads" ? (
         <>
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Whose leads">
+            {([
+              [undefined, "All leads", null],
+              ["me", "My leads", mineCounts.mine],
+              ["unassigned", "Unassigned", mineCounts.unassigned],
+            ] as const).map(([key, text, n]) => (
+              <Link
+                key={text}
+                href={key ? `/portal/admin/leads?status=open&assigned=${key}` : "/portal/admin/leads"}
+                aria-current={assignedParam === key ? "true" : undefined}
+                className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-sm font-semibold ${assignedParam === key ? "border-foreground bg-secondary text-secondary-foreground" : "border-border bg-background text-foreground hover:border-foreground/40"}`}
+              >
+                {text}
+                {n !== null && <span className={`tabular-nums ${key === "unassigned" && n > 0 && assignedParam !== key ? "text-primary" : "opacity-70"}`}>{n}</span>}
+              </Link>
+            ))}
+          </div>
+
           <form className="mt-4 flex flex-wrap items-end gap-3" action="/portal/admin/leads">
+            {assignedParam && <input type="hidden" name="assigned" value={assignedParam} />}
             <label className="min-w-[14rem] flex-1">
               <span className={`${meta} mb-1 block text-muted-foreground`}>Search</span>
               <span className="flex items-center gap-2 border border-border bg-background px-2.5">
@@ -105,6 +131,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                         <span className="font-semibold text-foreground">{l.name || l.email || l.phone || "No name given"}</span>
                         <span className={`${meta} text-muted-foreground`}>{KIND_LABEL[l.kind]}</span>
                         <LabelChips labels={[]} urgent={l.urgent} />
+                        {(l.status === "new" || l.status === "contacted") &&
+                          (l.assignedTo ? (
+                            <span className="text-xs text-muted-foreground">
+                              {l.assignedTo === ctx.id ? "with you" : `with ${names.get(l.assignedTo) ?? "a former colleague"}`}
+                            </span>
+                          ) : (
+                            <span className="border border-primary px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-primary">Unassigned</span>
+                          ))}
                       </p>
                       <p className="truncate text-sm text-muted-foreground">
                         {[l.city && `${l.city}${l.member ? ` → ${l.member}` : ""}`, l.buildingType, l.systems.join(", ")].filter(Boolean).join(" · ") || "—"}
