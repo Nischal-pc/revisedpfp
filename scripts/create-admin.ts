@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./load-env";
 import { db } from "../lib/db/index";
 import { user, account } from "../auth-schema";
 import { eq } from "drizzle-orm";
@@ -39,7 +39,8 @@ async function createAdmins() {
         }
         
         // Update password for existing user
-        await db.update(account).set({ password: hashedPassword }).where(eq(account.userId, existing[0].id));
+        // accountId must equal the user id: better-auth 1.7+ ignores a credential account otherwise.
+        await db.update(account).set({ password: hashedPassword, accountId: existing[0].id }).where(eq(account.userId, existing[0].id));
         console.log(`✅ Updated password for existing user: ${email}`);
 
         continue;
@@ -63,7 +64,7 @@ async function createAdmins() {
       // Create password account
       await db.insert(account).values({
         id: randomUUID(),
-        accountId: email,
+        accountId: userId, // must equal the user id: better-auth 1.7+ ignores the password otherwise
         providerId: "credential",
         userId,
         password: hashedPassword,

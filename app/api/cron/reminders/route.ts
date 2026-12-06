@@ -1,11 +1,11 @@
+import { cronAuthorized } from "@/lib/cron-auth";
 import { sendDueReminders } from "@/lib/reminders";
 import { purgeOldChats } from "@/lib/leads";
 
 // Runs once a day (vercel.json): sends due inspection reminders and deletes old anonymous chats.
 // Vercel sends "Authorization: Bearer $CRON_SECRET" when CRON_SECRET is set.
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!cronAuthorized(req)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

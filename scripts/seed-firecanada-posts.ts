@@ -7,7 +7,7 @@
  *
  * Nothing is deleted: drafts can be re-published from /portal/admin/posts.
  */
-import "dotenv/config";
+import "./load-env";
 import { eq, inArray, notInArray, and } from "drizzle-orm";
 import { db } from "../lib/db/index";
 import { posts } from "../lib/db/schema";
