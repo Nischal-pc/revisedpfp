@@ -11,6 +11,7 @@ export const KIND_LABEL: Record<Lead["kind"], string> = {
   repair: "Repair quote",
   reminder: "Reminder sign-up",
   "contact-form": "Contact page",
+  quote: "Quote request",
 };
 
 export const STATUS_STYLE: Record<Lead["status"], string> = {

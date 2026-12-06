@@ -51,7 +51,7 @@ export default async function ContactPage() {
               </h2>
 
               <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
-                Your request goes to the coordinator at the member that serves your city, not to a shared inbox. They reply, book the visit and give you a tracking number. Want a price first? Say so below and we&apos;ll send a quote.
+                Your request goes to the coordinator at the member that serves your city, not to a shared inbox. They reply, book the visit and give you a tracking number. Want a price first? <Link href="/quote" className="font-semibold text-foreground underline underline-offset-2">Get a quote</Link> instead.
               </p>
 
               <ContactForm serviceOptions={serviceOptions} cityOptions={cityOptions} />

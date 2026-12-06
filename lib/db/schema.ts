@@ -90,7 +90,7 @@ export const chatMessages = sqliteTable("chat_messages", {
 
 // Everything a customer submitted: chat request forms, repair quotes, reminder sign-ups and the
 // contact page. Coordinators work these from /portal/admin/leads.
-export const LEAD_KINDS = ["service", "repair", "reminder", "contact-form"] as const;
+export const LEAD_KINDS = ["service", "repair", "reminder", "contact-form", "quote"] as const;
 export const LEAD_STATUSES = ["new", "contacted", "booked", "closed"] as const;
 export const leads = sqliteTable("leads", {
   id: text("id").primaryKey().notNull(),
