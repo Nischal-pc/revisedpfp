@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clip, isEmail, sendServiceRequest } from "@/lib/contact";
+import { verifyEmail } from "@/lib/email-verify";
 import { classifySource } from "@/lib/source";
 import { createLead, leadUrl } from "@/lib/leads";
 
@@ -42,6 +43,8 @@ export async function POST(req: Request) {
   if (!name || !message || !isEmail(email)) {
     return NextResponse.json({ error: "Name, a valid email and a message are required." }, { status: 400 });
   }
+  const emailIssue = await verifyEmail(email);
+  if (emailIssue) return NextResponse.json({ error: emailIssue }, { status: 400 });
 
   const src = classifySource(body.attribution as never, new URL(req.url).hostname.replace(/^www\./, ""));
   const leadId = await createLead({ source: src.channel, sourceDetail: src.detail, kind: "contact-form", name, email, phone, company: org, city, systems: services, details: message });
