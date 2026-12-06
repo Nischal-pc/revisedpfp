@@ -102,6 +102,15 @@ function Heatmap({ heat }: { heat: number[][] }) {
   );
 }
 
+function Check({ ok, good, bad }: { ok: boolean; good: string; bad: string }) {
+  return (
+    <li className="flex items-start gap-2">
+      <span aria-hidden className={`mt-0.5 font-bold ${ok ? "text-success" : "text-primary"}`}>{ok ? "✓" : "!"}</span>
+      <span className={ok ? "text-muted-foreground" : "text-foreground"}>{ok ? good : bad}</span>
+    </li>
+  );
+}
+
 function Bars({ rows, empty }: { rows: { label: string; n: number; extra?: string }[]; empty: string }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
@@ -230,6 +239,51 @@ export function LeadAnalytics() {
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Top cities</p><Bars rows={m.demand.cities} empty="No data yet." /></div>
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Building types</p><Bars rows={m.demand.buildings} empty="No data yet." /></div>
             <div className="border border-border bg-background p-4"><p className={`${meta} mb-3`}>Pages that start chats</p><Bars rows={m.demand.pages} empty="No data yet." /></div>
+          </div>
+          <div className="border border-border bg-background p-4">
+            <p className={`${meta} mb-3`}>Member company scorecard</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[34rem] text-sm">
+                <thead><tr className="text-left text-xs text-muted-foreground"><th className="pb-1 font-normal">Company</th><th className="pb-1 text-right font-normal">Requests</th><th className="pb-1 text-right font-normal">Booked</th><th className="pb-1 text-right font-normal">Avg reply</th><th className="pb-1 text-right font-normal">Overdue</th><th className="pb-1 text-right font-normal">Booked value</th></tr></thead>
+                <tbody>
+                  {m.scorecard.map((r) => (
+                    <tr key={r.name} className="border-t border-border">
+                      <td className="py-1.5">{r.name}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.leads}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.booked}{r.bookedPct !== null ? <span className="text-muted-foreground"> ({r.bookedPct}%)</span> : null}</td>
+                      <td className="py-1.5 text-right tabular-nums text-muted-foreground">{r.avgFirstReplyMin === null ? "n/a" : formatWait(r.avgFirstReplyMin)}</td>
+                      <td className={`py-1.5 text-right tabular-nums ${r.overdue ? "font-semibold text-primary" : "text-muted-foreground"}`}>{r.overdue}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.valueCents ? money(r.valueCents) : "n/a"}</td>
+                    </tr>
+                  ))}
+                  {!m.scorecard.length && <tr><td colSpan={6} className="py-3 text-muted-foreground">No requests in this period.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>Setup checklist</p>
+              {m.health && (
+                <ul className="space-y-2 text-sm">
+                  <Check ok={m.health.emailConfigured} good="Email sending is set up" bad="Email is not set up: office and assignment emails are not being sent (add RESEND_API_KEY in Vercel)" />
+                  <Check ok={m.health.cronConfigured} good="Daily reminder job is secured" bad="Reminder job is not secured (add CRON_SECRET in Vercel)" />
+                  <Check ok={m.health.coordinators > 0} good={`${m.health.coordinators} coordinator${m.health.coordinators === 1 ? "" : "s"}`} bad="No coordinators yet: nothing can be auto-assigned" />
+                  <Check ok={m.health.unattached === 0} good="Every coordinator is attached to a company" bad={`${m.health.unattached} coordinator${m.health.unattached === 1 ? " is" : "s are"} not attached to a company`} />
+                  <Check ok={m.health.onCall > 0} good={`${m.health.onCall} on call for urgent leads`} bad="Nobody is on call: urgent leads go to the normal rotation" />
+                  <Check ok={m.health.membersWithoutCoordinator.length === 0} good="Every member company has a coordinator" bad={`No coordinator for: ${m.health.membersWithoutCoordinator.join(", ")} (head office covers them)`} />
+                </ul>
+              )}
+            </div>
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>Inspection reminders</p>
+              <div className="grid grid-cols-3 gap-3">
+                <div><p className="font-display text-3xl font-bold tabular-nums">{m.reminders.active}</p><p className="text-xs text-muted-foreground">active sign-ups</p></div>
+                <div><p className="font-display text-3xl font-bold tabular-nums">{m.reminders.sent}</p><p className="text-xs text-muted-foreground">reminders sent</p></div>
+                <div><p className="font-display text-3xl font-bold tabular-nums">{m.reminders.unsubscribed}</p><p className="text-xs text-muted-foreground">unsubscribed</p></div>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">Repeat inspections are the steadiest work: {m.renewals.d30} due in the next 30 days.</p>
+            </div>
           </div>
         </div>
       )}

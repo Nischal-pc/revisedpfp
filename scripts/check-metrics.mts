@@ -44,6 +44,16 @@ ok("services are counted per system, most asked first", dm.services[0].label ===
 ok("cities and building types ranked", dm.cities[0].label === "Yorkton" && dm.cities[0].n === 2 && dm.buildings[0].label === "Office");
 ok("pages ignore trailing slash and missing page counts as home", m.demand.pages[0].label === "/services/sprinklers" && m.demand.pages[0].n === 2 && dm.pages[0].label === "/" && dm.pages[0].n === 2);
 ok("chat-to-request rate and average length", dm.chatToRequestPct === 50 && dm.avgChatTurns === 3);
+
+console.log("scorecard and health:");
+const sc = buildMetrics(
+  [L({ memberSlug: "parkland-fire-protection", status: "booked", valueCents: 100000, firstContactedAt: d("2026-12-08T16:00:00Z") }), L({ memberSlug: "parkland-fire-protection" }), L({ memberSlug: null, status: "closed", firstContactedAt: d("2026-12-08T15:20:00Z") })],
+  [], now, 30, { health: { emailConfigured: false, cronConfigured: true, coordinators: 2, unattached: 1, onCall: 0, membersWithoutCoordinator: ["X"] }, reminders: { active: 3, unsubscribed: 1, sent: 4 } });
+const park = sc.scorecard.find((r) => r.name === "Parkland Fire Protection")!;
+ok("scorecard row per member with booked rate, value, reply time", park.leads === 2 && park.bookedPct === 50 && park.valueCents === 100000 && park.avgFirstReplyMin === 60, JSON.stringify(park));
+ok("scorecard counts that member's overdue leads", park.overdue === 1, String(park.overdue));
+ok("unplaced leads get their own row", sc.scorecard.some((r) => r.name === "Not placed yet" && r.leads === 1));
+ok("health and reminders pass through", sc.health?.emailConfigured === false && sc.reminders.active === 3);
 const empty = buildMetrics([], [], now, 30);
 ok("empty data does not divide by zero", empty.demand.afterHoursPct === null && empty.demand.chatToRequestPct === null && empty.bookedRate === null && empty.avgFirstContactMin === null && empty.leads === 0);
 console.log(failed ? `\nmetrics: ${failed} failed` : "\nmetrics: all checks passed");
