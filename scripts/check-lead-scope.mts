@@ -235,6 +235,16 @@ try {
     const dl = await createLead({ kind: "service", name: "Del", phone: "306-555-0301", city: "Winnipeg", sessionId: "sess-delete-test-0001" });
     ok("a lead can be deleted", (await deleteLead(dl!)) === true && (await getLead(dl!)) === null);
     ok("deleting twice reports not found", (await deleteLead(dl!)) === false);
+
+    console.log("job value:");
+    const vl = await createLead({ kind: "service", name: "Val", phone: "306-555-0401", city: "Winnipeg" });
+    await updateLead(vl!, { value: 4500.5 });
+    ok("dollars are stored as cents", (await getLead(vl!))?.valueCents === 450050);
+    await updateLead(vl!, { value: -5 });
+    await updateLead(vl!, { value: Number.NaN });
+    ok("negative or non-numeric values are ignored", (await getLead(vl!))?.valueCents === 450050);
+    await updateLead(vl!, { value: null });
+    ok("null clears it", (await getLead(vl!))?.valueCents === null);
   }
 } finally {
   // Each step on its own, so one failing never leaves the others undone.

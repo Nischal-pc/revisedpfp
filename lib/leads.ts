@@ -213,7 +213,7 @@ export async function deleteLead(id: string) {
   return true;
 }
 
-export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean }, scope?: LeadScope) {
+export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string; urgent?: boolean; value?: number | null }, scope?: LeadScope) {
   await ensureDatabaseReady();
   const current = await getLead(id, scope);
   if (!current) return null; // out of scope reads as "not found", never as an edit
@@ -226,6 +226,9 @@ export async function updateLead(id: string, patch: { status?: LeadStatus; notes
   }
   if (typeof patch.notes === "string") set.notes = patch.notes.slice(0, 5000);
   if (typeof patch.urgent === "boolean") set.urgent = patch.urgent;
+  // Dollars in, cents stored. null clears it. Anything not a sane amount is ignored, not saved.
+  if (patch.value === null) set.valueCents = null;
+  else if (typeof patch.value === "number" && Number.isFinite(patch.value) && patch.value >= 0 && patch.value <= 10_000_000) set.valueCents = Math.round(patch.value * 100);
   await db.update(leads).set(set).where(eq(leads.id, id));
   return getLead(id, scope);
 }
