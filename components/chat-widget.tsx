@@ -18,7 +18,22 @@ const STARTERS = [
 ];
 
 // One-time greeting above the launcher, matched to the page so it reads as help, not a pop-up.
-const TEASER_KEY = "fpsc-teaser-seen";
+// When the greeting may show (localStorage, so it survives reloads and new visits):
+//  - ignored: it shows again on the next page load or visit
+//  - closed with X: quiet for 7 days
+//  - they used the chat: never again
+// Within one page load it shows at most once, so moving between pages does not re-trigger it.
+const TEASER_DISMISSED = "fpsc-teaser-dismissed-at";
+const CHATTED = "fpsc-chatted";
+const QUIET_MS = 7 * 86_400_000;
+let teaserShownThisLoad = false;
+
+/** Pure rule, exported for testing: may the greeting show, given what is stored? */
+export function teaserAllowed(dismissedAt: string | null, chatted: string | null, now = Date.now()) {
+  if (chatted) return false;
+  const at = Number(dismissedAt);
+  return !(dismissedAt && Number.isFinite(at) && now - at < QUIET_MS);
+}
 type Teaser = { text: string; chips: string[] };
 function teaserFor(pathname: string): Teaser {
   const slug = pathname.match(/^\/services\/([^/]+)/)?.[1];
@@ -279,21 +294,24 @@ export function ChatWidget() {
     wasOpen.current = open;
   }, [open]);
 
-  // Greet once per visit, after a pause, only if they have not chatted yet. Never on the staff portal.
+  // Greet on intent, by the rules above. Never on the staff portal, never with a conversation underway.
   useEffect(() => {
     if (open || pathname.startsWith("/portal")) return setTeaser(null);
-    let seen = true;
+    // Already shown in this page load: an ignored greeting must not follow them to the next page.
+    if (teaserShownThisLoad || hasOpened.current) return setTeaser(null);
+    let allowed = false;
     try {
-      seen = !!sessionStorage.getItem(TEASER_KEY) || !!sessionStorage.getItem(CHAT_STORE);
+      allowed = teaserAllowed(localStorage.getItem(TEASER_DISMISSED), localStorage.getItem(CHATTED)) && !sessionStorage.getItem(CHAT_STORE);
     } catch {
-      seen = true;
+      allowed = false; // storage blocked: stay quiet rather than risk greeting on every page
     }
-    if (seen || hasOpened.current) return;
+    if (!allowed) return;
     // Show on intent: once they scroll past the first screen (they are reading), or after 7s.
     let done = false;
     const show = () => {
       if (done) return;
       done = true;
+      teaserShownThisLoad = true;
       setTeaser(teaserFor(pathname));
     };
     const timer = window.setTimeout(show, 7000);
@@ -305,12 +323,22 @@ export function ChatWidget() {
     };
   }, [open, pathname]);
 
+  /** X on the greeting: quiet for 7 days. */
   const dismissTeaser = () => {
     setTeaser(null);
     try {
-      sessionStorage.setItem(TEASER_KEY, "1");
+      localStorage.setItem(TEASER_DISMISSED, String(Date.now()));
     } catch {
-      // storage blocked: it just may greet again
+      // storage blocked: it stays closed for this page load
+    }
+  };
+  /** They opened the chat: they know it is there, so never greet them again. */
+  const markChatted = () => {
+    setTeaser(null);
+    try {
+      localStorage.setItem(CHATTED, "1");
+    } catch {
+      // storage blocked
     }
   };
 
@@ -385,7 +413,7 @@ export function ChatWidget() {
   const live = team && connected;
   const openChat = (ask?: string) => {
     hasOpened.current = true;
-    dismissTeaser();
+    markChatted();
     setOpen(true);
     if (ask) window.setTimeout(() => send(ask), 60);
   };
