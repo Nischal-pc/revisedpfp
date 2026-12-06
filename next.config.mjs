@@ -21,7 +21,7 @@ const legacyRedirects = [
   ["/service-areas/kamloops", "/service-areas"],
   // Live firecanada.ca URLs
   ["/request-service", "/contact"],
-  ["/request-for-quote", "/contact"],
+  ["/request-for-quote", "/quote"],
   ["/join-our-team", "/careers"],
   ["/resources", "/news"],
   ["/resources/requirements", "/services"],

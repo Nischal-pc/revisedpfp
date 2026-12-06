@@ -92,7 +92,7 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
   const bookedValueCents = valued.reduce((a, l) => a + (l.valueCents ?? 0), 0);
 
   const bySource = new Map<string, number>();
-  const SOURCE: Record<string, string> = { service: "Chat service request", repair: "Chat repair quote", "contact-form": "Contact form" };
+  const SOURCE: Record<string, string> = { service: "Chat service request", repair: "Chat repair quote", "contact-form": "Contact form", quote: "Quote page" };
   for (const l of cur) bySource.set(SOURCE[l.kind] ?? l.kind, (bySource.get(SOURCE[l.kind] ?? l.kind) ?? 0) + 1);
 
   const names = opts.names ?? new Map<string, string>();

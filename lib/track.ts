@@ -45,7 +45,7 @@ export type TrackView = {
   team: { name: string; phone: string | null } | null;
 };
 
-const KIND: Record<string, string> = { service: "Service or inspection request", repair: "Repair quote", "contact-form": "Request from the contact page", reminder: "Inspection reminder sign-up" };
+const KIND: Record<string, string> = { service: "Service or inspection request", repair: "Repair quote", "contact-form": "Request from the contact page", reminder: "Inspection reminder sign-up", quote: "Quote request" };
 
 export function toTrackView(lead: Lead, allMembers: typeof members = members): TrackView {
   const member = lead.memberSlug ? allMembers.find((m) => m.slug === lead.memberSlug) : undefined;

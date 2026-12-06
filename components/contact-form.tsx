@@ -2,6 +2,7 @@
 
 import { getAttribution } from "@/lib/source";
 import { useEmailHint } from "@/components/email-hint";
+import { useLiveCompany } from "@/components/site-contact";
 import { useState } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function ContactForm({
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
   const emailCheck = useEmailHint();
+  const company = useLiveCompany(); // live 24/7 number from the admin settings
   const [ref, setRef] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -67,7 +69,7 @@ export function ContactForm({
         )}
         <p className="mt-1 text-muted-foreground">
           Your request has gone to the coordinator at the member that serves your city. We reply by the next business day.
-          For an impaired system, call 1-833-344-3473 (24/7). In a fire, call 911.
+          For an impaired system, call {company.emergencyPhone} (24/7). In a fire, call 911.
         </p>
       </div>
     );

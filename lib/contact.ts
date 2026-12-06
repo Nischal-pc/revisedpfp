@@ -9,7 +9,7 @@ export type ServiceRequest = {
   city?: string;
   services?: string[];
   message: string;
-  source: "Contact form" | "Chat assistant";
+  source: "Contact form" | "Chat assistant" | "Quote page";
   /** Link to this lead in the admin Leads dashboard. */
   dashboardUrl?: string;
   /** Customer-facing reference, FPSC-XXXXXX. */
