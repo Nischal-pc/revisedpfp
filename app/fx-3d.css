@@ -1033,38 +1033,34 @@
 
 
 /* ==========================================================================
-   Chat launcher mark: brand flame on a charcoal plate cut as a speech bubble.
-   Transform/opacity only; everything below is off under reduced motion.
+   Round chat launcher, in the pattern Intercom / Drift / HubSpot use: brand circle, white bubble,
+   unread badge while a greeting waits, status dot. Transform/opacity only; off under reduced motion.
    ========================================================================== */
-.fx-chat-plate::after {
-  /* The bubble tail, bottom-left, in the plate's own colour */
-  content: "";
-  position: absolute;
-  left: 10px;
-  bottom: -9px;
-  width: 14px;
-  height: 10px;
-  background: var(--secondary);
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-}
-@keyframes fx-chat-flicker {
-  0%, 100% { transform: scale(1) translateY(0); filter: brightness(1); }
-  30% { transform: scale(1.06, 1.1) translateY(-1px); filter: brightness(1.15); }
-  55% { transform: scale(0.98, 1.03) translateY(0); filter: brightness(1.05); }
-  80% { transform: scale(1.04, 1.07) translateY(-1px); filter: brightness(1.12); }
+@keyframes fx-chat-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-12deg) scale(1.05); }
+  50% { transform: rotate(9deg) scale(1.05); }
+  75% { transform: rotate(-5deg); }
 }
 @keyframes fx-chat-breathe {
   0% { box-shadow: 0 0 0 0 oklch(0.75 0.17 155 / 0.6); }
   70%, 100% { box-shadow: 0 0 0 7px oklch(0.75 0.17 155 / 0); }
 }
 @keyframes fx-chat-teaser-in {
-  from { opacity: 0; transform: perspective(700px) translate3d(0, 12px, -40px) rotateX(-30deg); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.92); }
   to { opacity: 1; transform: none; }
 }
-.fx-chat-teaser { transform-origin: 90% 100%; }
+@keyframes fx-chat-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+.fx-chat-teaser { transform-origin: 92% 100%; }
 @media (prefers-reduced-motion: no-preference) {
-  .fx-chat-flame { transform-origin: 50% 85%; }
-  .fx-chat-launcher:hover .fx-chat-flame { animation: fx-chat-flicker 900ms ease-in-out infinite; }
+  /* The round button pops in instead of the old 3D flip, which read oddly on a circle */
+  .fx-chat-launcher.fx-chat-round { animation: fx-chat-pop 520ms cubic-bezier(0.16, 1, 0.3, 1) 500ms backwards; }
+  .fx-chat-launcher.fx-chat-round[data-returning] { animation: fx-chat-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .fx-chat-launcher:hover .fx-chat-bubble { animation: fx-chat-wiggle 600ms ease-in-out; }
   .fx-chat-launcher[data-live] .fx-chat-led { animation: fx-chat-breathe 2.4s ease-out infinite; }
-  .fx-chat-teaser { animation: fx-chat-teaser-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .fx-chat-teaser { animation: fx-chat-teaser-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 }
