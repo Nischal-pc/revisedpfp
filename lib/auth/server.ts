@@ -56,6 +56,49 @@ export async function isAdmin() {
 }
 
 /**
+ * Roles, in order of power:
+ *   admin       - everything, including creating and removing staff accounts
+ *   coordinator - the leads inbox only: the chat and contact requests they work
+ *   user        - no portal access at all
+ */
+export type StaffRole = "admin" | "coordinator";
+
+/** The signed-in user's role, read from the session and confirmed against the database. */
+export async function getRole(): Promise<string | null> {
+  const session = await getSession();
+  if (!session?.user) return null;
+  const sessionRole = (session.user as { role?: string }).role;
+  if (sessionRole === "admin") return "admin";
+  try {
+    const { db } = await import("@/lib/db/index");
+    const res = await db.$client.execute(`SELECT role FROM user WHERE id = ? OR email = ?`, [
+      session.user.id,
+      session.user.email?.toLowerCase() ?? "",
+    ]);
+    const row = res.rows?.[0] as Record<string, unknown> | Array<unknown> | undefined;
+    if (!row) return sessionRole ?? null;
+    const role = Array.isArray(row) ? row[0] : (row.role ?? row[0]);
+    return typeof role === "string" ? role : (sessionRole ?? null);
+  } catch (err) {
+    console.error("Failed to read role from DB:", err);
+    return sessionRole ?? null;
+  }
+}
+
+/** Admin or coordinator: everyone who is allowed to work the leads inbox. */
+export async function isStaff() {
+  const role = await getRole();
+  return role === "admin" || role === "coordinator";
+}
+
+/** 401 for Route Handlers that any staff member may call. */
+export async function requireStaffOr401() {
+  if (await isStaff()) return null;
+  const { NextResponse } = await import("next/server");
+  return NextResponse.json({ error: "Unauthorized - staff access required", message: "Unauthorized" }, { status: 401 });
+}
+
+/**
  * Throws a 401 response object for use in Route Handlers when not authorized.
  * Returns a NextResponse so callers can `return unauthorized()`.
  */

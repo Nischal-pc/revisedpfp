@@ -290,6 +290,23 @@ export default function AdminDashboardPage() {
 
 
 
+        {/* Staff accounts. Only admins reach this dashboard, so only admins see the link. */}
+        <Link
+          href="/portal/admin/team"
+          className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-border bg-background p-5 transition-colors hover:border-foreground/40"
+        >
+          <div>
+            <div className="flex items-center gap-2 font-display text-xs uppercase tracking-wider text-muted-foreground">
+              <Icon icon={Users} size={16} />
+              Team
+            </div>
+            <p className="mt-1 font-display text-2xl uppercase tracking-[0.04em] text-foreground">Staff accounts</p>
+            <p className="text-sm text-muted-foreground">
+              Add a coordinator so they can work the leads inbox, or change who has full access.
+            </p>
+          </div>
+        </Link>
+
         {/* Customer leads from the website chat, reminders and contact page */}
         <Link
           href="/portal/admin/leads"
