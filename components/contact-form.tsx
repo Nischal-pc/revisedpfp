@@ -1,6 +1,7 @@
 "use client";
 
 import { getAttribution } from "@/lib/source";
+import { useEmailHint } from "@/components/email-hint";
 import { useState } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,10 +19,12 @@ export function ContactForm({
 }) {
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
+  const emailCheck = useEmailHint();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    if (emailCheck.validate(String(f.get("email") ?? ""))) return;
     setState("sending");
     setError("");
     try {
@@ -72,7 +75,8 @@ export function ContactForm({
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block"><span className={label}>Email *</span>
-          <input name="email" type="email" required maxLength={200} autoComplete="email" className={input} /></label>
+          <input name="email" type="email" required maxLength={200} autoComplete="email" className={input} {...emailCheck.inputProps} />
+          {emailCheck.hint}</label>
         <label className="block"><span className={label}>Phone</span>
           <input name="phone" type="tel" maxLength={40} autoComplete="tel" className={input} /></label>
       </div>

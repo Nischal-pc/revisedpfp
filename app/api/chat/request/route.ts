@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clip, isEmail, sendServiceRequest } from "@/lib/contact";
+import { verifyEmail } from "@/lib/email-verify";
 import { createLead, leadUrl, validSessionId } from "@/lib/leads";
 import { classifySource } from "@/lib/source";
 
@@ -38,6 +39,11 @@ export async function POST(req: Request) {
   if (!name) return NextResponse.json({ error: "Please add your name." }, { status: 400 });
   const phoneOk = phone.replace(/\D/g, "").length >= 7;
   if (!phoneOk && !isEmail(email)) return NextResponse.json({ error: "Add a phone number or a valid email so we can reach you." }, { status: 400 });
+  // An email they typed must be one we can reply to. Telling them beats silently dropping it.
+  if (email) {
+    const problem = await verifyEmail(email);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
   if (!city) return NextResponse.json({ error: "Please add your city." }, { status: 400 });
 
   hits.set(ip, [...recent, now]);

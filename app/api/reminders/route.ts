@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clip, isEmail } from "@/lib/contact";
+import { verifyEmail } from "@/lib/email-verify";
 import { signUpForReminders } from "@/lib/reminders";
 import { validSessionId } from "@/lib/leads";
 
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
 
   const email = clip(body.email, 200);
   if (!isEmail(email)) return NextResponse.json({ error: "Please enter a valid email." }, { status: 400 });
+  const emailIssue = await verifyEmail(email);
+  if (emailIssue) return NextResponse.json({ error: emailIssue }, { status: 400 });
   if (body.consent !== true) return NextResponse.json({ error: "Please tick the box to agree to reminder emails." }, { status: 400 });
 
   try {

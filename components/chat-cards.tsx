@@ -5,6 +5,7 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { getAttribution } from "@/lib/source";
+import { useEmailHint } from "@/components/email-hint";
 import { AlertTriangle, BellRing, Check, ClipboardList, Phone, Send } from "lucide-react";
 import { company } from "@/lib/site-data";
 
@@ -145,6 +146,7 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
   const [error, setError] = useState<string | null>(null);
   const repair = prefill.kind === "repair";
   const [sentName, setSentName] = useState<string | undefined>();
+  const emailCheck = useEmailHint();
 
   if (state === "sent" || sentBefore)
     return (
@@ -160,6 +162,7 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    if (emailCheck.validate(String(f.get("email") ?? ""))) return;
     setState("sending");
     setError(null);
     const { ok, data } = await post("/api/chat/request", {
@@ -207,8 +210,9 @@ export function RequestCard({ prefill, cardId }: { prefill: RequestPrefill; card
       <Field label="Name"><input name="name" required autoComplete="name" className={input} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Phone"><input name="phone" type="tel" autoComplete="tel" className={input} /></Field>
-        <Field label="Email"><input name="email" type="email" autoComplete="email" className={input} /></Field>
+        <Field label="Email"><input name="email" type="email" autoComplete="email" className={input} {...emailCheck.inputProps} /></Field>
       </div>
+      {emailCheck.hint}
       <div className="grid grid-cols-2 gap-2">
         <Field label="City"><input name="city" required defaultValue={prefill.city} autoComplete="address-level2" className={input} /></Field>
         <Field label="Building"><input name="buildingType" defaultValue={prefill.buildingType} placeholder="e.g. restaurant" className={input} /></Field>
@@ -234,6 +238,7 @@ export function ReminderCard({ serviceSlug, lastInspected, serviceName, cardId }
   const id = useId();
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const emailCheck = useEmailHint();
   const [result, setResult] = useSentMemory<{ emailed?: boolean; scheduled: { interval: string; dueDate: string }[]; dueNow: { interval: string; dueDate: string }[] }>(cardId);
 
   if (result)
@@ -252,6 +257,7 @@ export function ReminderCard({ serviceSlug, lastInspected, serviceName, cardId }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    if (emailCheck.validate(String(f.get("email") ?? ""))) return;
     setState("sending");
     setError(null);
     const { ok, data } = await post("/api/reminders", {
@@ -278,9 +284,10 @@ export function ReminderCard({ serviceSlug, lastInspected, serviceName, cardId }
         <BellRing className="size-4 text-primary" aria-hidden /> Email me before {serviceName ? `my ${serviceName.toLowerCase()} are` : "it's"} due
       </p>
       <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1.4fr_1fr]">
-        <Field label="Email"><input name="email" type="email" required autoComplete="email" className={input} /></Field>
+        <Field label="Email"><input name="email" type="email" required autoComplete="email" className={input} {...emailCheck.inputProps} /></Field>
         <Field label="City" hint="(optional)"><input name="city" autoComplete="address-level2" className={input} /></Field>
       </div>
+      {emailCheck.hint}
       <label className="flex items-start gap-2 text-xs leading-snug text-muted-foreground">
         <input name="consent" type="checkbox" required className="mt-0.5 size-3.5 accent-primary" />
         <span>Email me inspection reminders from {company.name}. I can unsubscribe at any time.</span>
