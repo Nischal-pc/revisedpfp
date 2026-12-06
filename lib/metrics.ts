@@ -1,13 +1,14 @@
 import { businessMinutes, provincesFor, SLA } from "@/lib/sla";
+import { CLOSE_HOUR, OPEN_HOUR, ZONES } from "@/lib/office-hours";
 import { members } from "@/lib/site-data";
 
 /*
  * Business metrics for the admin dashboard. buildMetrics is pure (rows in, numbers out) so it can
  * be tested without a database; getMetrics (lib/metrics-data.ts) feeds it from Turso.
  */
-export type MLead = { kind: string; status: string; urgent: boolean; createdAt: Date; updatedAt: Date; firstContactedAt: Date | null; memberSlug: string | null; assignedTo: string | null; valueCents: number | null };
+export type MLead = { kind: string; status: string; urgent: boolean; createdAt: Date; updatedAt: Date; firstContactedAt: Date | null; memberSlug: string | null; assignedTo: string | null; valueCents: number | null; city: string | null; systems: string[]; buildingType: string | null };
 export type MOpts = { names?: Map<string, string>; renewals?: { d30: number; d60: number } };
-export type MSession = { startedAt: Date; hasLead: boolean; labels: string[] };
+export type MSession = { startedAt: Date; hasLead: boolean; labels: string[]; firstPage: string | null; turns: number };
 
 const WEEK = 7 * 86_400_000;
 const TOPICS: Record<string, string> = {
@@ -91,7 +92,41 @@ export function buildMetrics(leads: MLead[], sessions: MSession[], now: Date, da
     work.set(l.assignedTo, w);
   }
 
+  // When requests arrive, in the lead's own local time, so "after hours" means after THEIR office closed.
+  const heat = Array.from({ length: 7 }, () => Array<number>(24).fill(0)); // [Mon..Sun][hour]
+  let afterHours = 0;
+  const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  for (const l of cur) {
+    const zone = ZONES[provincesFor(l.memberSlug)[0]] ?? "America/Winnipeg";
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zone, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(l.createdAt).map((x) => [x.type, x.value]));
+    const d = DOW.indexOf(p.weekday), h = Number(p.hour);
+    if (d < 0 || Number.isNaN(h)) continue;
+    heat[d][h]++;
+    if (d >= 5 || h < OPEN_HOUR || h >= CLOSE_HOUR) afterHours++;
+  }
+
+  const age = [["Under 1 day", 0, 1], ["1 to 3 days", 1, 3], ["3 to 7 days", 3, 7], ["Over 7 days", 7, Infinity]] as const;
+  const ageOf = (l: MLead) => (t - l.createdAt.getTime()) / 86_400_000;
+  const tally = (items: string[], top = 6) => {
+    const c = new Map<string, number>();
+    for (const i of items) if (i) c.set(i, (c.get(i) ?? 0) + 1);
+    return [...c].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).slice(0, top);
+  };
+  const page = (p: string | null) => (p && p.length > 1 ? p.replace(/\/$/, "") : "/");
+
   return {
+    demand: {
+      heat,
+      afterHoursPct: cur.length ? Math.round((afterHours / cur.length) * 100) : null,
+      urgentPct: cur.length ? Math.round((cur.filter((l) => l.urgent).length / cur.length) * 100) : null,
+      pipeline: age.map(([label, lo, hi]) => ({ label, n: open.filter((l) => ageOf(l) >= lo && ageOf(l) < hi).length })),
+      services: tally(cur.flatMap((l) => l.systems)),
+      cities: tally(cur.map((l) => (l.city ?? "").trim())),
+      buildings: tally(cur.map((l) => (l.buildingType ?? "").trim())),
+      pages: tally(curSessions.map((s) => page(s.firstPage))),
+      chatToRequestPct: curSessions.length ? Math.round((curSessions.filter((s) => s.hasLead).length / curSessions.length) * 100) : null,
+      avgChatTurns: curSessions.length ? Math.round((curSessions.reduce((a, s) => a + s.turns, 0) / curSessions.length) * 10) / 10 : null,
+    },
     attention: {
       overdue,
       unassigned: open.filter((l) => !l.assignedTo).length,
