@@ -7,6 +7,7 @@ import { loadStaff } from "@/lib/assignment";
 import { getStaffContext, isScoped, scopeOf } from "@/lib/staff";
 import { AdminShell, KIND_LABEL, LabelChips, StatusPill, meta } from "@/components/admin/leads-view";
 import { LocalTime, SlaBadge } from "@/components/admin/leads-ui";
+import { BulkLeads } from "@/components/admin/bulk-leads";
 
 export const metadata: Metadata = { title: "Leads", robots: { index: false } };
 
@@ -122,9 +123,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           {rows.length === 0 ? (
             <p className="mt-10 text-center text-sm text-muted-foreground">No leads match. New requests from the website appear here automatically.</p>
           ) : (
-            <ul className="mt-4 divide-y divide-border border border-border bg-background">
-              {rows.map((l) => (
-                <li key={l.id}>
+            (() => {
+              const rowNode = (l: (typeof rows)[number]) => (
                   <Link href={`/portal/admin/leads/${l.id}`} className={`grid gap-1 px-4 py-3 hover:bg-muted/60 sm:grid-cols-[1fr_auto] sm:items-center ${l.urgent && l.status !== "closed" ? "border-l-4 border-l-primary" : ""}`}>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2">
@@ -150,9 +150,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       <StatusPill status={l.status} />
                     </div>
                   </Link>
-                </li>
-              ))}
-            </ul>
+              );
+              return ctx.role === "admin" ? (
+                <BulkLeads items={rows.map((l) => ({ id: l.id, node: rowNode(l) }))} />
+              ) : (
+                <ul className="mt-4 divide-y divide-border border border-border bg-background">
+                  {rows.map((l) => <li key={l.id}>{rowNode(l)}</li>)}
+                </ul>
+              );
+            })()
           )}
         </>
       ) : chats.length === 0 ? (
