@@ -8,7 +8,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const ctx = await getStaffContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized - staff access required" }, { status: 401 });
   const { id } = await params;
-  let body: { status?: LeadStatus; notes?: string; urgent?: boolean; assignedTo?: string | null };
+  let body: { status?: LeadStatus; notes?: string; urgent?: boolean; value?: number | null; assignedTo?: string | null };
   try {
     body = await req.json();
   } catch {

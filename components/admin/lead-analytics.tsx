@@ -1,11 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { formatWait } from "@/lib/sla";
 import type { Metrics } from "@/lib/metrics";
 
 const meta = "font-display text-[0.7rem] uppercase tracking-[0.16em] text-muted-foreground";
 const RANGES = [7, 30, 90] as const;
+const money = (cents: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(cents / 100);
+
+/** One thing a person should act on today, linking straight to the list that fixes it. */
+function Attention({ n, label, hint, href }: { n: number; label: string; hint: string; href: string }) {
+  return (
+    <Link href={href} className={`group border border-l-4 bg-background p-4 transition-colors hover:bg-muted/50 ${n ? "border-l-primary border-border" : "border-l-success border-border"}`}>
+      <p className={`font-display text-3xl font-bold tabular-nums ${n ? "text-primary" : "text-success"}`}>{n}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{n ? hint : "All clear"}</p>
+    </Link>
+  );
+}
 
 export function SectionHead({ n, title, children }: { n: string; title: string; children?: React.ReactNode }) {
   return (
@@ -111,11 +124,26 @@ export function LeadAnalytics() {
       {!m && !failed && <div className="h-40 animate-pulse border border-border bg-background" aria-busy />}
       {m && (
         <div className="space-y-4">
+          <div>
+            <p className={`${meta} mb-2`}>Needs attention now</p>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <Attention n={m.attention.overdue} label="Overdue" hint="Waiting 4+ office hours with no reply" href="/portal/admin/leads?status=new" />
+              <Attention n={m.attention.unassigned} label="Unassigned" hint="Open leads with nobody on them" href="/portal/admin/leads?status=open&assigned=unassigned" />
+              <Attention n={m.attention.urgentOpen} label="Urgent open" hint="Out-of-service systems not yet closed" href="/portal/admin/leads?status=open" />
+              <Attention n={m.attention.stale} label="Gone quiet" hint="Contacted, untouched for 3+ days" href="/portal/admin/leads?status=contacted" />
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Kpi label="Requests" value={String(m.leads)} sub={<Delta now={m.leads} prev={m.leadsPrev} />} />
             <Kpi label="Booked" value={String(m.booked)} tone={m.booked ? "good" : undefined} sub={m.bookedRate === null ? "no requests yet" : `${m.bookedRate}% of requests`} />
             <Kpi label="Avg. time to first reply" value={m.avgFirstContactMin === null ? "n/a" : formatWait(m.avgFirstContactMin)} sub="office hours only" />
-            <Kpi label="Overdue now" value={String(m.overdue)} tone={m.overdue ? "bad" : undefined} sub="waiting 4h+ with no reply" />
+            <Kpi label="Win rate" value={m.winRate === null ? "n/a" : `${m.winRate}%`} sub="booked of booked + closed" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <Kpi label="Booked value" value={m.valuedCount ? money(m.bookedValueCents) : "n/a"} tone={m.valuedCount ? "good" : undefined} sub={m.unvaluedBooked ? `${m.unvaluedBooked} booked lead${m.unvaluedBooked > 1 ? "s" : ""} have no value yet` : m.valuedCount ? `${m.valuedCount} booked job${m.valuedCount > 1 ? "s" : ""}` : "add a job value on booked leads"} />
+            <Kpi label="Avg. job value" value={m.avgValueCents === null ? "n/a" : money(m.avgValueCents)} sub="booked leads with a value" />
+            <Kpi label="Replied within 2h" value={m.slaPct === null ? "n/a" : `${m.slaPct}%`} tone={m.slaPct !== null && m.slaPct < 80 ? "bad" : undefined} sub={m.medianFirstContactMin === null ? "office hours" : `median ${formatWait(m.medianFirstContactMin)}, office hours`} />
+            <Kpi label="Inspections due" value={String(m.renewals.d30)} sub={`next 30 days · ${m.renewals.d60} in 60`} />
           </div>
           <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
             <div className="border border-border bg-background p-4">
@@ -134,14 +162,27 @@ export function LeadAnalytics() {
               </ol>
             </div>
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>Coordinator workload</p>
+              {m.workload.length ? (
+                <table className="w-full text-sm">
+                  <thead><tr className="text-left text-xs text-muted-foreground"><th className="pb-1 font-normal">Who</th><th className="pb-1 text-right font-normal">Open</th><th className="pb-1 text-right font-normal">Booked</th><th className="pb-1 text-right font-normal">Avg reply</th></tr></thead>
+                  <tbody>{m.workload.map((w) => (
+                    <tr key={w.name} className="border-t border-border"><td className="py-1.5">{w.name}</td><td className="py-1.5 text-right tabular-nums">{w.open}</td><td className="py-1.5 text-right tabular-nums">{w.booked}</td><td className="py-1.5 text-right tabular-nums text-muted-foreground">{w.avgFirstReplyMin === null ? "n/a" : formatWait(w.avgFirstReplyMin)}</td></tr>
+                  ))}</tbody>
+                </table>
+              ) : <p className="text-sm text-muted-foreground">No leads assigned yet. Attach coordinators to member companies on the Team page.</p>}
+            </div>
+            <div className="border border-border bg-background p-4">
+              <p className={`${meta} mb-3`}>Where requests come from</p>
+              <Bars rows={m.bySource} empty="No requests in this period." />
+              <p className={`${meta} mb-3 mt-5`}>What people ask the chat about</p>
+              <Bars rows={m.topics} empty="No tagged chat topics in this period." />
+            </div>
             <div className="border border-border bg-background p-4">
               <p className={`${meta} mb-3`}>Requests by member company</p>
               <Bars rows={m.byMember.map((r) => ({ label: r.name, n: r.leads, extra: `${r.booked} booked` }))} empty="No requests in this period." />
-            </div>
-            <div className="border border-border bg-background p-4">
-              <p className={`${meta} mb-3`}>What people ask the chat about</p>
-              <Bars rows={m.topics} empty="No tagged chat topics in this period." />
             </div>
           </div>
         </div>

@@ -132,6 +132,32 @@ export function AssignControl({ id, current, options, meId }: { id: string; curr
   );
 }
 
+/** Job value for a booked lead, in dollars. Feeds the dashboard's booked value; blank clears it. */
+export function ValueControl({ id, cents }: { id: string; cents: number | null }) {
+  const router = useRouter();
+  const [v, setV] = useState(cents == null ? "" : String(cents / 100));
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  async function save() {
+    const n = v.trim() === "" ? null : Number(v.replace(/[$,\s]/g, ""));
+    if (n !== null && (!Number.isFinite(n) || n < 0)) return setState("error");
+    setState("saving");
+    const res = await fetch(`/api/admin/leads/${id}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: n }) }).catch(() => null);
+    setState(res?.ok ? "saved" : "error");
+    if (res?.ok) router.refresh();
+  }
+  return (
+    <div>
+      <label htmlFor={`value-${id}`} className={`${meta} mb-2 block text-muted-foreground`}>Job value (CAD)</label>
+      <div className="flex gap-2">
+        <input id={`value-${id}`} inputMode="decimal" value={v} onChange={(e) => { setV(e.target.value); setState("idle"); }} placeholder="e.g. 4500" className={`min-h-9 min-w-0 flex-1 rounded-sm border border-border bg-background px-2 text-sm ${focus}`} />
+        <button type="button" onClick={save} disabled={state === "saving"} className={`min-h-9 border border-border bg-background px-3 text-xs font-semibold uppercase tracking-wider hover:border-foreground/40 disabled:opacity-50 ${focus}`}>Save</button>
+      </div>
+      {state === "saved" && <p className="mt-2 text-xs text-muted-foreground">Saved.</p>}
+      {state === "error" && <p className="mt-2 text-xs text-primary">Enter a dollar amount, like 4500.</p>}
+    </div>
+  );
+}
+
 /** Admin-only permanent delete, with a confirmation. */
 export function DeleteLeadButton({ id, label }: { id: string; label: string }) {
   const router = useRouter();

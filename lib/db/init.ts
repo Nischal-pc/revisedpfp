@@ -187,6 +187,7 @@ export async function ensureDatabaseReady() {
     await addColumnIfMissing("leads", "assigned_to", "TEXT");
     await addColumnIfMissing("leads", "assigned_at", "INTEGER");
     await addColumnIfMissing("leads", "first_contacted_at", "INTEGER");
+    await addColumnIfMissing("leads", "value_cents", "INTEGER");
     await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_member ON leads (member_slug, status, created_at);`);
     await db.$client.execute(`CREATE INDEX IF NOT EXISTS leads_assigned ON leads (assigned_to, status);`);
 
