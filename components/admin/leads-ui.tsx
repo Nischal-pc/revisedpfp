@@ -132,6 +132,34 @@ export function AssignControl({ id, current, options, meId }: { id: string; curr
   );
 }
 
+/** Admin-only permanent delete, with a confirmation. */
+export function DeleteLeadButton({ id, label }: { id: string; label: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function remove() {
+    if (!window.confirm(`Permanently delete "${label}"? This cannot be undone.`)) return;
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/admin/leads/${id}`, { method: "DELETE", credentials: "include" }).catch(() => null);
+    if (!res?.ok) {
+      setBusy(false);
+      setError("Couldn't delete. Try again.");
+      return;
+    }
+    router.push("/portal/admin/leads");
+    router.refresh();
+  }
+  return (
+    <div>
+      <button type="button" onClick={remove} disabled={busy} className={`min-h-9 border border-primary px-3 text-xs font-semibold uppercase tracking-wider text-primary hover:bg-primary hover:text-primary-foreground disabled:opacity-50 ${focus}`}>
+        {busy ? "Deleting…" : "Delete lead"}
+      </button>
+      {error && <p className="mt-2 text-xs text-primary">{error}</p>}
+    </div>
+  );
+}
+
 /** Status, urgent flag and coordinator notes for one lead. */
 export function LeadActions({ id, status, urgent, notes }: { id: string; status: string; urgent: boolean; notes: string }) {
   const router = useRouter();

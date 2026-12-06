@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStaffContext, scopeOf } from "@/lib/staff";
-import { assignLead, updateLead, type LeadStatus } from "@/lib/leads";
+import { requireAdminOr401 } from "@/lib/auth/server";
+import { assignLead, deleteLead, updateLead, type LeadStatus } from "@/lib/leads";
 
 // Coordinator updates from the Leads dashboard: status, notes, urgent flag, and who is working it.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,4 +31,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if (!lead) return NextResponse.json({ error: "Nothing to change" }, { status: 400 });
   return NextResponse.json({ lead, notified });
+}
+
+// Admin only: deleting is permanent, so coordinators can close a lead but not erase it.
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAdminOr401();
+  if (denied) return denied;
+  const { id } = await params;
+  return (await deleteLead(id)) ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }
